@@ -1,0 +1,3582 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tántalo — Desmembramiento, sustitución y reensamblaje de repositorios para IA</title>
+  <meta name="description" content="Desmembramiento, sustitución y reensamblaje de repositorios para IA" />
+  <meta property="og:title" content="Tántalo — Desmembramiento, sustitución y reensamblaje de repositorios para IA" />
+  <meta property="og:description" content="Desmembramiento, sustitución y reensamblaje de repositorios para IA" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Tipografías Outfit & Roboto Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'system-ui', 'sans-serif'],
+            mono: ['Roboto Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#0F0F13',
+              card: '#1A1A24',
+              elevated: '#222230',
+              border: '#2A2A35',
+              cyan: '#00E5FF',
+              ivory: '#F4EFE6',
+              magenta: '#FF007F',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0F0F13;
+      color: #FFFFFF;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    code, pre, textarea.mono-editor, .font-mono {
+      font-family: 'Roboto Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0F0F13;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A2A35;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00E5FF;
+    }
+  </style>
+</head>
+<body class="bg-[#0F0F13] text-white antialiased min-h-screen flex flex-col selection:bg-[#00E5FF] selection:text-[#0F0F13]">
+
+  <!-- ========================================================================
+       CABECERA GLOBAL DINÁMICA (Dashboard vs. Espacio de Proyecto)
+       ======================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#0F0F13]/95 backdrop-blur-md border-b border-[#2A2A35]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+
+      <!-- Izquierda: Emblema Tántalo / Botón Volver -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          id="backToDashboardBtn"
+          class="hidden min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#1A1A24] border border-[#2A2A35] hover:border-[#00E5FF] text-xs font-bold text-white items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+        >
+          <i data-lucide="arrow-left" class="w-4 h-4 text-[#00E5FF]"></i>
+          <span>Proyectos</span>
+        </button>
+
+        <!-- Emblema SVG minimalista inspirado en Tántalo / Pélope: vasija geométrica fragmentada con pieza de marfil (#F4EFE6) -->
+        <div
+          class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00E5FF]/15 via-[#1A1A24] to-[#F4EFE6]/15 border border-[#00E5FF]/35 flex items-center justify-center shadow-[0_0_20px_rgba(0,229,255,0.14)] shrink-0"
+          aria-hidden="true"
+        >
+          <svg width="24" height="24" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Borde superior / anillo de vasija -->
+            <path d="M7 5.5H21" stroke="#00E5FF" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- Cuerpo izquierdo de la estructura oscura -->
+            <path d="M8.5 8.5L6.5 14.5L9.5 22.5H13.5V8.5H8.5Z" fill="#1A1A24" stroke="#00E5FF" stroke-width="1.4" stroke-linejoin="round"/>
+            <!-- Segmento inferior derecho -->
+            <path d="M15.5 15.5V22.5H18.5L21.5 15.5H15.5Z" fill="#1A1A24" stroke="#00E5FF" stroke-width="1.4" stroke-linejoin="round"/>
+            <!-- Pieza / hombro de marfil (#F4EFE6) encajando en el cuadrante superior derecho -->
+            <path d="M16.2 7.8H20.2L22.2 13.2H16.2V7.8Z" fill="#F4EFE6" stroke="#F4EFE6" stroke-width="1.2" stroke-linejoin="round"/>
+            <!-- Línea de ensamblaje / corte geométrico -->
+            <circle cx="14.8" cy="14.2" r="1.1" fill="#F4EFE6"/>
+          </svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="headerTitle" class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+              Tántalo
+            </h1>
+            <span class="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4EFE6]/10 text-[#F4EFE6] border border-[#F4EFE6]/30 shrink-0">
+              INDEXEDDB · LOCAL
+            </span>
+          </div>
+          <p id="headerSubtitle" class="text-xs text-[#8B8B99] truncate hidden sm:block">
+            Desmembramiento, sustitución y reensamblaje de repositorios para IA
+          </p>
+        </div>
+      </div>
+
+      <!-- Derecha: Acciones contextuales -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Botón Nuevo Proyecto (Visible en Dashboard) -->
+        <button
+          type="button"
+          id="openImportModalHeaderBtn"
+          class="min-h-[40px] px-5 py-2 rounded-full bg-[#00E5FF] hover:opacity-90 text-[#0F0F13] font-extrabold text-xs flex items-center gap-2 shadow-[0_0_20px_rgba(0,229,255,0.35)] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+          <span>Nuevo proyecto</span>
+        </button>
+
+        <!-- Botón Exportar ZIP para GitHub (Visible dentro de un Proyecto) -->
+        <button
+          type="button"
+          id="exportGithubZipBtn"
+          class="hidden min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#00E5FF] to-[#F4EFE6] hover:opacity-95 text-[#0F0F13] font-extrabold text-xs items-center gap-2 shadow-[0_0_24px_rgba(0,229,255,0.35)] transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+        >
+          <i data-lucide="package-check" class="w-4 h-4 stroke-[2.3]"></i>
+          <span id="exportGithubZipBtnLabel">Exportar ZIP para GitHub</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       VISTA 1: DASHBOARD DE PROYECTOS PERSISTENTES
+       ======================================================================== -->
+  <main id="dashboardView" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Zona Rápida de Arrastre o Creación -->
+    <div
+      id="dashboardDropZone"
+      role="button"
+      tabindex="0"
+      class="rounded-[16px] border-2 border-dashed border-[#2A2A35] bg-[#1A1A24] hover:border-[#00E5FF] hover:bg-[#1A1A24]/80 transition-all p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 cursor-pointer group"
+    >
+      <div class="flex items-center gap-4 text-center sm:text-left flex-col sm:flex-row">
+        <div class="w-14 h-14 rounded-2xl bg-[#0F0F13] border border-[#2A2A35] group-hover:border-[#00E5FF] text-[#00E5FF] flex items-center justify-center shrink-0 transition-colors">
+          <i data-lucide="folder-up" class="w-7 h-7"></i>
+        </div>
+        <div class="space-y-1">
+          <h2 class="text-base sm:text-lg font-bold text-white">
+            Arrastra un archivo <span class="font-mono text-[#00E5FF]">.zip</span> o selecciona una carpeta descomprimida
+          </h2>
+          <p class="text-xs text-[#8B8B99] max-w-2xl leading-relaxed">
+            Divide el repositorio en dos planos aislados: <strong class="text-[#F4EFE6] font-medium">Contexto IA</strong> (código editable en texto plano) y <strong class="text-[#F4EFE6] font-medium">Activos Binarios</strong> (imágenes, iconos y recursos multimedia), conservando todo localmente en IndexedDB.
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        id="dashboardNewProjectCta"
+        class="min-h-[44px] px-6 py-2.5 rounded-full bg-[#0F0F13] border border-[#00E5FF] text-[#00E5FF] group-hover:bg-[#00E5FF] group-hover:text-[#0F0F13] font-bold text-xs flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+        <span id="dashboardNewProjectCtaLabel">Importar ZIP / Carpeta</span>
+      </button>
+    </div>
+
+    <!-- Listado de Proyectos Guardados -->
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database" class="w-4 h-4 text-[#00E5FF]"></i>
+          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Proyectos almacenados en este navegador</h2>
+        </div>
+        <span id="projectsCountLabel" class="font-mono text-xs text-[#8B8B99]">0 proyectos</span>
+      </div>
+
+      <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Tarjetas generadas dinámicamente -->
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       VISTA 2: ESPACIO DE TRABAJO DEL PROYECTO ACTIVO (3 PESTAÑAS)
+       ======================================================================== -->
+  <section id="workspaceView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Barra de Pestañas + Resumen rápido -->
+    <div class="bg-[#1A1A24] border border-[#2A2A35] rounded-[16px] p-3 flex flex-wrap items-center justify-between gap-3">
+      <nav class="flex flex-wrap items-center gap-1.5" role="tablist">
+        <button
+          type="button"
+          id="wsTabBtnContext"
+          role="tab"
+          class="min-h-[40px] px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer bg-[#00E5FF] text-[#0F0F13] shadow-[0_0_16px_rgba(0,229,255,0.3)]"
+        >
+          <i data-lucide="file-code-2" class="w-4 h-4"></i>
+          <span>1. Contexto IA (Código y Texto)</span>
+          <span id="wsBadgeCodeCount" class="font-mono text-[10px] px-2 py-0.2 rounded-full bg-[#0F0F13]/20">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="wsTabBtnAssets"
+          role="tab"
+          class="min-h-[40px] px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer text-[#8B8B99] hover:text-white"
+        >
+          <i data-lucide="image" class="w-4 h-4 text-[#F4EFE6]"></i>
+          <span>2. Activos y Binarios</span>
+          <span id="wsBadgeAssetCount" class="font-mono text-[10px] px-2 py-0.2 rounded-full bg-[#F4EFE6]/15 text-[#F4EFE6]">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="wsTabBtnTree"
+          role="tab"
+          class="min-h-[40px] px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer text-[#8B8B99] hover:text-white"
+        >
+          <i data-lucide="folder-tree" class="w-4 h-4 text-[#00E5FF]"></i>
+          <span>3. Árbol completo</span>
+          <span id="wsBadgeTotalCount" class="font-mono text-[10px] px-2 py-0.2 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-zinc-300">0</span>
+        </button>
+      </nav>
+
+      <!-- Botón para reimportar sobre el proyecto existente -->
+      <button
+        type="button"
+        id="wsImportMoreBtn"
+        class="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#00E5FF] text-xs font-semibold text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        title="Reimportar carpeta o ZIP sobre este proyecto"
+      >
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-[#00E5FF]"></i>
+        <span>Reimportar ZIP / Carpeta</span>
+      </button>
+    </div>
+
+    <!-- ====================================================================
+         PESTAÑA 1: CONTEXTO IA (CÓDIGO Y TEXTO LIMPIO SIN BASE64)
+         ==================================================================== -->
+    <div id="wsPanelContext" class="space-y-5">
+      <!-- Barra de Acciones del Contexto IA -->
+      <div class="bg-[#1A1A24] border border-[#2A2A35] rounded-[16px] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-sm sm:text-base font-bold text-white">Contexto IA (Código y Configuración)</h2>
+            <span id="contextSizePill" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-[#00E5FF]">
+              0 B · ~0 tokens
+            </span>
+          </div>
+          <p class="text-xs text-[#8B8B99]">
+            Excluye archivos binarios y dependencias. Entrega este documento completo o por lotes a la IA y utiliza <strong class="text-white">Sustituir / Actualizar Contexto IA</strong> para integrar las modificaciones.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+          <button
+            type="button"
+            id="copyContextBtn"
+            class="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#00E5FF] text-xs font-bold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="copy" class="w-4 h-4 text-[#00E5FF]"></i>
+            <span id="copyContextBtnLabel">Copiar contexto completo</span>
+          </button>
+
+          <button
+            type="button"
+            id="downloadContextTxtBtn"
+            class="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-full bg-[#0F0F13] border border-[#00E5FF] text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#0F0F13] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Descargar .txt</span>
+          </button>
+
+          <button
+            type="button"
+            id="downloadContextBatchesBtn"
+            class="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-full bg-[#0F0F13] border border-[#F4EFE6]/60 text-[#F4EFE6] hover:bg-[#F4EFE6] hover:text-[#0F0F13] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+            title="Dividir el contexto en partes .txt de tamaño configurable sin cortar archivos a mitad"
+          >
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>Exportar por lotes (.txt)</span>
+          </button>
+
+          <button
+            type="button"
+            id="openReplaceContextModalBtn"
+            class="w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-full bg-[#F4EFE6] hover:opacity-90 text-[#0F0F13] text-xs font-extrabold flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(244,239,230,0.28)] transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="wand-2" class="w-4 h-4"></i>
+            <span>Sustituir / Actualizar Contexto IA</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Visor del Contexto Generado -->
+      <div class="bg-[#1A1A24] border border-[#2A2A35] rounded-[16px] overflow-hidden">
+        <div class="px-5 py-3 border-b border-[#2A2A35] bg-[#0F0F13]/60 flex items-center justify-between gap-3 flex-wrap">
+          <span class="font-mono text-xs text-[#8B8B99]">Documento jerárquico serializado con manifiesto de integridad</span>
+          <span id="contextFileCountText" class="font-mono text-xs text-[#00E5FF]">0 archivos de código</span>
+        </div>
+        <pre
+          id="contextPreviewPre"
+          class="p-5 font-mono text-xs leading-relaxed text-zinc-200 overflow-auto max-h-[560px] min-h-[300px] whitespace-pre selection:bg-[#00E5FF] selection:text-[#0F0F13]"
+        ></pre>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         PESTAÑA 2: ACTIVOS Y BINARIOS (LO QUE LA IA NO TOCA)
+         ==================================================================== -->
+    <div id="wsPanelAssets" class="hidden space-y-5">
+      <!-- Cabecera de Activos -->
+      <div class="bg-[#1A1A24] border border-[#2A2A35] rounded-[16px] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span>Activos Binarios y Multimedia Preservados</span>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#F4EFE6]/15 text-[#F4EFE6] border border-[#F4EFE6]/35">
+              AISLADOS DEL CONTEXTO IA
+            </span>
+          </h2>
+          <p class="text-xs text-[#8B8B99]">
+            Sustituye cualquier archivo manteniendo <strong class="text-white">exactamente la misma ruta y nombre</strong> para conservar intactas todas las referencias del código fuente.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+          <!-- Selector vista cuadrícula / lista -->
+          <div class="inline-flex p-1 rounded-full bg-[#0F0F13] border border-[#2A2A35]">
+            <button
+              type="button"
+              id="assetViewGridBtn"
+              class="px-3 py-1 rounded-full text-xs font-bold bg-[#00E5FF] text-[#0F0F13] cursor-pointer"
+              title="Vista cuadrícula"
+            >
+              Cuadrícula
+            </button>
+            <button
+              type="button"
+              id="assetViewListBtn"
+              class="px-3 py-1 rounded-full text-xs font-bold text-[#8B8B99] hover:text-white cursor-pointer"
+              title="Vista lista"
+            >
+              Lista
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="openAddAssetModalBtn"
+            class="min-h-[40px] px-4 py-2 rounded-full bg-[#F4EFE6] hover:opacity-90 text-[#0F0F13] text-xs font-extrabold flex items-center gap-2 shadow-[0_0_18px_rgba(244,239,230,0.25)] transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+            <span>+ Añadir nuevo activo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Input oculto reutilizable para sustituir un activo individual manteniendo ruta -->
+      <input type="file" id="replaceSingleAssetInput" class="hidden" />
+
+      <!-- Contenedor de Activos -->
+      <div id="assetsContainer"></div>
+    </div>
+
+    <!-- ====================================================================
+         PESTAÑA 3: ÁRBOL COMPLETO DEL PROYECTO (CÓDIGO + ACTIVOS)
+         ==================================================================== -->
+    <div id="wsPanelTree" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Lista jerárquica combinada (5 columnas) -->
+      <div class="lg:col-span-5 bg-[#1A1A24] border border-[#2A2A35] rounded-[16px] overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-[#2A2A35] bg-[#0F0F13]/60 flex items-center justify-between gap-3">
+          <span class="text-xs font-bold text-white uppercase tracking-wider">Todos los archivos</span>
+          <input
+            type="text"
+            id="treeSearchInput"
+            placeholder="Filtrar por ruta..."
+            class="bg-[#0F0F13] border border-[#2A2A35] focus:border-[#00E5FF] focus:outline-none rounded-full px-3.5 py-1.5 font-mono text-xs text-white w-44 sm:w-52"
+          />
+        </div>
+        <div id="fullTreeListContainer" class="divide-y divide-[#2A2A35] overflow-y-auto max-h-[560px] min-h-[320px]"></div>
+      </div>
+
+      <!-- Inspector rápido (7 columnas) -->
+      <div class="lg:col-span-7 bg-[#1A1A24] border border-[#2A2A35] rounded-[16px] overflow-hidden flex flex-col">
+        <div class="px-5 py-3.5 border-b border-[#2A2A35] bg-[#0F0F13]/60 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="eye" class="w-4 h-4 text-[#00E5FF] shrink-0"></i>
+            <span id="treeInspectorPath" class="font-mono text-xs text-white truncate">Selecciona un archivo del árbol</span>
+          </div>
+          <span id="treeInspectorMeta" class="font-mono text-[11px] text-[#8B8B99] shrink-0"></span>
+        </div>
+
+        <div id="treeInspectorBody" class="flex-1 p-5 overflow-auto max-h-[560px] min-h-[320px] flex items-center justify-center text-xs text-[#8B8B99]">
+          Selecciona cualquier archivo de código o activo binario en la lista izquierda para inspeccionar su contenido.
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ========================================================================
+       MODAL 1: IMPORTAR NUEVO PROYECTO (ZIP / CARPETA DESCOMPRIMIDA / ARCHIVOS)
+       ======================================================================== -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-[#1A1A24] border border-[#2A2A35] rounded-[20px] p-6 sm:p-7 space-y-6 shadow-2xl">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#2A2A35]">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-[#00E5FF] flex items-center justify-center">
+            <i data-lucide="folder-plus" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="importModalTitle" class="text-base font-bold text-white">Crear nuevo proyecto</h3>
+            <p class="text-xs text-[#8B8B99]">Selecciona el formato de origen en tu equipo</p>
+          </div>
+        </div>
+        <button type="button" id="closeImportModalBtn" class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-[#8B8B99] hover:text-white flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Nombre del proyecto -->
+      <div class="space-y-1.5">
+        <label for="importProjectNameInput" class="block text-xs font-semibold text-[#8B8B99]">
+          Nombre del proyecto (opcional, se detecta automáticamente):
+        </label>
+        <input
+          type="text"
+          id="importProjectNameInput"
+          placeholder="Ej. StraikFailMusik"
+          class="w-full bg-[#0F0F13] border border-[#2A2A35] focus:border-[#00E5FF] focus:outline-none rounded-xl px-4 py-2.5 text-sm text-white"
+        />
+      </div>
+
+      <!-- Indicador de progreso de importación -->
+      <div id="importProgressBox" class="hidden items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#00E5FF]/10 border border-[#00E5FF]/40 text-xs text-[#00E5FF] font-mono">
+        <i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0"></i>
+        <span id="importProgressText">Procesando...</span>
+      </div>
+
+      <!-- 3 Opciones de Importación -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <!-- Opción A: Archivo ZIP -->
+        <button
+          type="button"
+          id="triggerImportZipBtn"
+          class="p-4 rounded-2xl bg-[#0F0F13] border border-[#2A2A35] hover:border-[#00E5FF] text-left flex flex-col justify-between gap-3 transition-all group cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          <div class="w-10 h-10 rounded-xl bg-[#00E5FF]/15 text-[#00E5FF] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <i data-lucide="file-archive" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white group-hover:text-[#00E5FF]">Archivo .ZIP</div>
+            <p class="text-[11px] text-[#8B8B99] mt-1 leading-snug">Exportado de Google AI Studio o GitHub</p>
+          </div>
+        </button>
+
+        <!-- Opción B: Carpeta descomprimida -->
+        <button
+          type="button"
+          id="triggerImportFolderBtn"
+          class="p-4 rounded-2xl bg-[#0F0F13] border border-[#2A2A35] hover:border-[#F4EFE6] text-left flex flex-col justify-between gap-3 transition-all group cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          <div class="w-10 h-10 rounded-xl bg-[#F4EFE6]/15 text-[#F4EFE6] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <i data-lucide="folder-open" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white group-hover:text-[#F4EFE6]">Carpeta completa</div>
+            <p class="text-[11px] text-[#8B8B99] mt-1 leading-snug">Carpeta descomprimida con subdirectorios</p>
+          </div>
+        </button>
+
+        <!-- Opción C: Archivos sueltos -->
+        <button
+          type="button"
+          id="triggerImportFilesBtn"
+          class="p-4 rounded-2xl bg-[#0F0F13] border border-[#2A2A35] hover:border-[#00E5FF] text-left flex flex-col justify-between gap-3 transition-all group cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          <div class="w-10 h-10 rounded-xl bg-[#00E5FF]/15 text-[#00E5FF] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <i data-lucide="files" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white group-hover:text-[#00E5FF]">Archivos sueltos</div>
+            <p class="text-[11px] text-[#8B8B99] mt-1 leading-snug">Selección directa de uno o varios archivos</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Inputs ocultos -->
+      <input type="file" id="hiddenZipInput" accept=".zip,application/zip,application/x-zip-compressed" class="hidden" />
+      <input type="file" id="hiddenFolderInput" webkitdirectory directory multiple class="hidden" />
+      <input type="file" id="hiddenFilesInput" multiple class="hidden" />
+
+      <div class="flex items-center gap-2 text-[11px] text-[#8B8B99] bg-[#0F0F13] p-3 rounded-xl border border-[#2A2A35]">
+        <i data-lucide="filter" class="w-4 h-4 text-[#00E5FF] shrink-0"></i>
+        <span>Se omiten automáticamente directorios de entorno (<span class="font-mono">node_modules</span>, <span class="font-mono">.git</span>, <span class="font-mono">dist</span>, <span class="font-mono">.aistudio</span>) y se elimina la carpeta raíz envolvente común.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 2: SUSTITUIR / ACTUALIZAR CONTEXTO IA
+       ======================================================================== -->
+  <div id="replaceContextModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl bg-[#1A1A24] border border-[#2A2A35] rounded-[20px] p-6 space-y-5 shadow-2xl max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#2A2A35] shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[#F4EFE6]/15 border border-[#F4EFE6]/40 text-[#F4EFE6] flex items-center justify-center">
+            <i data-lucide="wand-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Sustituir / Actualizar Contexto IA</h3>
+            <p class="text-xs text-[#8B8B99]">Pega el texto devuelto por la IA o carga un archivo .txt actualizado</p>
+          </div>
+        </div>
+        <button type="button" id="closeReplaceContextModalBtn" class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-[#8B8B99] hover:text-white flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Selector de Modo de Actualización -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+        <label id="replaceModeMergeCard" class="flex items-start gap-3 p-3.5 rounded-xl bg-[#0F0F13] border-2 border-[#00E5FF] cursor-pointer">
+          <input type="radio" name="replaceContextMode" value="merge" checked class="mt-1 accent-[#00E5FF]" />
+          <div>
+            <div class="text-xs font-bold text-white">Fusionar cambios (Recomendado)</div>
+            <p class="text-[11px] text-[#8B8B99] mt-0.5 leading-snug">
+              Actualiza los archivos presentes en el texto y añade los nuevos manteniendo el resto del código y los activos binarios intactos.
+            </p>
+          </div>
+        </label>
+
+        <label id="replaceModeFullCard" class="flex items-start gap-3 p-3.5 rounded-xl bg-[#0F0F13] border border-[#2A2A35] cursor-pointer">
+          <input type="radio" name="replaceContextMode" value="full" class="mt-1 accent-[#F4EFE6]" />
+          <div>
+            <div class="text-xs font-bold text-white">Reemplazar todo el código</div>
+            <p class="text-[11px] text-[#8B8B99] mt-0.5 leading-snug">
+              Sustituye todo el código fuente por el nuevo contexto (manteniendo intactos los activos binarios).
+            </p>
+          </div>
+        </label>
+      </div>
+
+      <!-- Barra de carga .txt + Área de pegado -->
+      <div class="flex-1 min-h-0 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-[#8B8B99]">Bloques con delimitadores <span class="font-mono text-[#00E5FF]">=== ARCHIVO: ruta ===</span> ... <span class="font-mono text-[#00E5FF]">=== FIN ARCHIVO: ruta ===</span></span>
+          <div>
+            <input type="file" id="uploadUpdatedTxtInput" accept=".txt,text/plain" class="hidden" />
+            <button
+              type="button"
+              id="triggerUploadUpdatedTxtBtn"
+              class="px-3.5 py-1.5 rounded-full bg-[#0F0F13] border border-[#00E5FF] text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#0F0F13] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Cargar desde .txt</span>
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="replaceContextTextarea"
+          class="mono-editor w-full flex-1 min-h-[220px] rounded-xl bg-[#0F0F13] border border-[#2A2A35] focus:border-[#00E5FF] focus:outline-none p-4 text-xs leading-relaxed text-zinc-200 resize-y"
+          placeholder="Pega aquí el documento completo o los bloques de archivos modificados por la IA..."
+        ></textarea>
+      </div>
+
+      <!-- Aviso de validación del Manifiesto de Integridad -->
+      <div id="replaceIntegrityAlert" class="hidden rounded-xl p-3 text-xs space-y-1.5 max-h-32 overflow-y-auto shrink-0"></div>
+
+      <!-- Pie del modal con resumen previo de archivos detectados -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A2A35] shrink-0">
+        <span id="replacePreviewCounter" class="font-mono text-xs text-[#8B8B99]">0 bloques detectados</span>
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            id="cancelReplaceContextBtn"
+            class="min-h-[42px] px-5 py-2 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-xs font-semibold text-white cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            id="applyReplaceContextBtn"
+            class="min-h-[42px] px-6 py-2 rounded-full bg-[#F4EFE6] hover:opacity-90 text-xs font-extrabold text-[#0F0F13] shadow-[0_0_20px_rgba(244,239,230,0.3)] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+          >
+            Aplicar cambios al proyecto
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 3: AÑADIR NUEVO ACTIVO BINARIO
+       ======================================================================== -->
+  <div id="addAssetModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#1A1A24] border border-[#2A2A35] rounded-[20px] p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-[#2A2A35]">
+        <h3 class="text-base font-bold text-white">Añadir nuevo activo binario</h3>
+        <button type="button" id="closeAddAssetModalBtn" class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-[#8B8B99] hover:text-white flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="space-y-1.5">
+          <label for="newAssetFolderInput" class="block text-xs font-semibold text-[#8B8B99]">
+            Carpeta destino dentro del proyecto:
+          </label>
+          <input
+            type="text"
+            id="newAssetFolderInput"
+            value="public/assets"
+            placeholder="Ej. public/assets/aistudio"
+            class="w-full bg-[#0F0F13] border border-[#2A2A35] focus:border-[#00E5FF] focus:outline-none rounded-xl px-3.5 py-2.5 font-mono text-xs text-white"
+          />
+          <p class="text-[11px] text-[#8B8B99]">Deja el campo vacío para guardarlo en la raíz del proyecto.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-[#8B8B99]">
+            Selecciona uno o varios archivos (imágenes, audio, fuentes):
+          </label>
+          <input
+            type="file"
+            id="newAssetFilesInput"
+            multiple
+            class="w-full text-xs text-zinc-300 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-[#00E5FF] file:text-[#0F0F13] hover:file:opacity-90 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-[#2A2A35]">
+        <button type="button" id="cancelAddAssetBtn" class="min-h-[40px] px-4 py-2 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-xs font-semibold text-white cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+          Cancelar
+        </button>
+        <button type="button" id="confirmAddAssetBtn" class="min-h-[40px] px-5 py-2 rounded-full bg-[#F4EFE6] text-xs font-extrabold text-[#0F0F13] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed">
+          Guardar en activos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 4: EXPORTACIÓN SEGMENTADA / POR LOTES DEL CONTEXTO IA
+       ======================================================================== -->
+  <div id="batchExportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl bg-[#1A1A24] border border-[#2A2A35] rounded-[20px] p-6 space-y-5 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#2A2A35] shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-[#00E5FF] flex items-center justify-center">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Exportar Contexto IA por lotes (.txt)</h3>
+            <p class="text-xs text-[#8B8B99]">Divide el proyecto sin partir ningún archivo a mitad, conservando instrucciones, índice y manifiesto en cada lote</p>
+          </div>
+        </div>
+        <button type="button" id="closeBatchExportModalBtn" class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-[#8B8B99] hover:text-white flex items-center justify-center cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Configuración de tamaño máximo por lote -->
+      <div class="bg-[#0F0F13] border border-[#2A2A35] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="batchMaxSizeSelect" class="text-xs font-semibold text-[#8B8B99]">
+            Tamaño máximo por lote:
+          </label>
+          <select
+            id="batchMaxSizeSelect"
+            class="bg-[#1A1A24] border border-[#2A2A35] focus:border-[#00E5FF] focus:outline-none rounded-full px-3.5 py-1.5 font-mono text-xs text-white cursor-pointer"
+          >
+            <option value="120">120 KB (Chats estrictos)</option>
+            <option value="150" selected>150 KB (Recomendado)</option>
+            <option value="200">200 KB</option>
+            <option value="300">300 KB</option>
+            <option value="custom">Personalizado (KB)</option>
+          </select>
+
+          <input
+            type="number"
+            id="batchCustomSizeInput"
+            min="20"
+            max="5000"
+            step="10"
+            value="140"
+            class="hidden w-28 bg-[#1A1A24] border border-[#00E5FF] focus:outline-none rounded-full px-3 py-1.5 font-mono text-xs text-white"
+            aria-label="Tamaño máximo personalizado en KB"
+          />
+        </div>
+
+        <div id="batchSummaryBanner" class="font-mono text-xs text-[#00E5FF]">
+          0 lotes calculados
+        </div>
+      </div>
+
+      <!-- Listado de lotes generados -->
+      <div id="batchListContainer" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1"></div>
+
+      <!-- Acciones globales del modal de lotes -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#2A2A35] shrink-0">
+        <p class="text-[11px] text-[#8B8B99]">
+          Si un archivo individual supera el límite elegido, se incluye íntegro en su propio lote.
+        </p>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            id="closeBatchExportFooterBtn"
+            class="min-h-[40px] px-4 py-2 rounded-full bg-[#0F0F13] border border-[#2A2A35] text-xs font-semibold text-white cursor-pointer"
+          >
+            Cerrar
+          </button>
+          <button
+            type="button"
+            id="downloadAllBatchesZipBtn"
+            class="min-h-[40px] px-4 py-2 rounded-full bg-[#0F0F13] border border-[#F4EFE6]/60 text-[#F4EFE6] hover:bg-[#F4EFE6] hover:text-[#0F0F13] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="file-archive" class="w-3.5 h-3.5"></i>
+            <span id="downloadAllBatchesZipLabel">Descargar lotes (.zip)</span>
+          </button>
+          <button
+            type="button"
+            id="downloadAllBatchesTxtBtn"
+            class="min-h-[40px] px-5 py-2 rounded-full bg-[#00E5FF] hover:opacity-90 text-[#0F0F13] text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span id="downloadAllBatchesTxtLabel">Descargar todos (.txt)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       NOTIFICACIÓN TOAST FLOTANTE
+       ======================================================================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none max-w-md">
+    <div id="toastCard" class="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#1A1A24] border border-[#00E5FF] shadow-2xl text-xs font-semibold text-white">
+      <i id="toastIcon" data-lucide="check-circle-2" class="w-4 h-4 text-[#00E5FF] shrink-0 mt-0.5"></i>
+      <span id="toastText" class="leading-snug">Acción completada</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      lucide.createIcons();
+
+      // =========================================================================
+      // CONSTANTES Y CLASIFICACIÓN DE ARCHIVOS
+      // =========================================================================
+      const DB_NAME = 'tantalo_projects_db';
+      const DB_VERSION = 1;
+      const STORE_PROJECTS = 'projects';
+      const STORE_FILES = 'files';
+
+      const CONTEXT_SEP = '================================================================================';
+      const DEFAULT_BATCH_MAX_KB = 150;
+      const UTF8_ENCODER = new TextEncoder();
+
+      const EXCLUDED_DIRS = new Set([
+        'node_modules',
+        '.git',
+        'dist',
+        'build',
+        '.aistudio',
+        '.next',
+        'coverage',
+        '__pycache__'
+      ]);
+
+      const BINARY_EXTENSIONS = new Set([
+        '.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif', '.ico', '.bmp', '.avif',
+        '.mp3', '.wav', '.ogg', '.aac', '.m4a', '.mp4', '.webm', '.mov',
+        '.woff', '.woff2', '.ttf', '.eot', '.otf',
+        '.pdf', '.zip', '.gz', '.tar', '.7z', '.exe', '.dll', '.so', '.bin'
+      ]);
+
+      const BINARY_LOCK_NAMES = new Set([
+        'bun.lock',
+        'package-lock.json',
+        'yarn.lock',
+        'pnpm-lock.yaml'
+      ]);
+
+      // =========================================================================
+      // ESTADO EN MEMORIA DE LA APLICACIÓN
+      // =========================================================================
+      let db = null;
+      let activeProject = null; // Objeto proyecto de IndexedDB
+      let activeProjectFiles = []; // Array de { id, projectId, path, kind: 'code'|'asset', content?, blob?, mimeType, size, updatedAt }
+      let activeWsTab = 'context'; // 'context' | 'assets' | 'tree'
+      let assetViewMode = 'grid'; // 'grid' | 'list'
+      let importTargetMode = 'new'; // 'new' | 'reimport'
+      let assetPathPendingReplacement = null;
+      let generatedContextText = '';
+      let cachedSerializedCodeEntries = [];
+      let cachedContextBatches = [];
+      let activeObjectUrls = [];
+      let isImportBusy = false;
+      let isZipExportBusy = false;
+      let isApplyContextBusy = false;
+
+      // =========================================================================
+      // SEGURIDAD HTML (XSS) Y UTILIDADES DE ERROR / ESTADO
+      // =========================================================================
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function isQuotaExceededError(err) {
+        if (!err) return false;
+        const name = err.name || '';
+        const msg = err.message || '';
+        return (
+          name === 'QuotaExceededError' ||
+          name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+          err.code === 22 ||
+          err.code === 1014 ||
+          /quota/i.test(msg)
+        );
+      }
+
+      function describeError(err, defaultAction) {
+        if (isQuotaExceededError(err)) {
+          return 'Almacenamiento lleno (QuotaExceededError): IndexedDB alcanzó el límite del navegador. Elimina proyectos antiguos o activos pesados e inténtalo de nuevo.';
+        }
+        const name = err?.name || '';
+        if (name === 'NotReadableError') {
+          return `${defaultAction}: el navegador no pudo leer el archivo (puede estar bloqueado o modificado en disco).`;
+        }
+        if (name === 'AbortError') {
+          return `${defaultAction}: la operación en IndexedDB fue abortada por el navegador.`;
+        }
+        if (name === 'SecurityError' || name === 'NotAllowedError') {
+          return `${defaultAction}: permiso denegado por el navegador.`;
+        }
+        if (err?.message) {
+          return `${defaultAction}: ${err.message}`;
+        }
+        return `${defaultAction}.`;
+      }
+
+      function showToast(message, type = 'success', durationMs) {
+        const toast = document.getElementById('toast');
+        const card = document.getElementById('toastCard');
+        const icon = document.getElementById('toastIcon');
+        const text = document.getElementById('toastText');
+
+        text.textContent = message;
+
+        if (type === 'error') {
+          card.className =
+            'flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#1A1A24] border border-[#FF007F] shadow-2xl text-xs font-semibold text-white';
+          icon.setAttribute('data-lucide', 'alert-octagon');
+          icon.className = 'w-4 h-4 text-[#FF007F] shrink-0 mt-0.5';
+        } else if (type === 'warning') {
+          card.className =
+            'flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#1A1A24] border border-[#F4EFE6] shadow-2xl text-xs font-semibold text-white';
+          icon.setAttribute('data-lucide', 'alert-triangle');
+          icon.className = 'w-4 h-4 text-[#F4EFE6] shrink-0 mt-0.5';
+        } else {
+          card.className =
+            'flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#1A1A24] border border-[#00E5FF] shadow-2xl text-xs font-semibold text-white';
+          icon.setAttribute('data-lucide', 'check-circle-2');
+          icon.className = 'w-4 h-4 text-[#00E5FF] shrink-0 mt-0.5';
+        }
+
+        lucide.createIcons();
+
+        toast.classList.remove('translate-y-24', 'opacity-0');
+        clearTimeout(window.__toastTimer);
+        const ms = durationMs ?? (type === 'success' ? 3200 : 6200);
+        window.__toastTimer = setTimeout(() => {
+          toast.classList.add('translate-y-24', 'opacity-0');
+        }, ms);
+      }
+
+      function setImportBusyState(busy, statusText = 'Procesando...') {
+        isImportBusy = busy;
+        const progressBox = document.getElementById('importProgressBox');
+        const progressText = document.getElementById('importProgressText');
+        const controls = [
+          document.getElementById('triggerImportZipBtn'),
+          document.getElementById('triggerImportFolderBtn'),
+          document.getElementById('triggerImportFilesBtn'),
+          document.getElementById('closeImportModalBtn'),
+          document.getElementById('openImportModalHeaderBtn'),
+          document.getElementById('dashboardNewProjectCta'),
+          document.getElementById('wsImportMoreBtn')
+        ];
+
+        controls.forEach((btn) => {
+          if (btn) {
+            btn.disabled = busy;
+            btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+          }
+        });
+
+        const ctaLabel = document.getElementById('dashboardNewProjectCtaLabel');
+        if (ctaLabel) {
+          ctaLabel.textContent = busy ? 'Procesando...' : 'Importar ZIP / Carpeta';
+        }
+
+        if (progressBox && progressText) {
+          progressText.textContent = statusText;
+          if (busy) {
+            progressBox.classList.remove('hidden');
+            progressBox.classList.add('flex');
+          } else {
+            progressBox.classList.add('hidden');
+            progressBox.classList.remove('flex');
+          }
+        }
+      }
+
+      function setApplyContextBusyState(busy) {
+        isApplyContextBusy = busy;
+        const applyBtn = document.getElementById('applyReplaceContextBtn');
+        const cancelBtn = document.getElementById('cancelReplaceContextBtn');
+        const closeBtn = document.getElementById('closeReplaceContextModalBtn');
+        const uploadBtn = document.getElementById('triggerUploadUpdatedTxtBtn');
+
+        if (applyBtn) {
+          applyBtn.disabled = busy;
+          applyBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
+          applyBtn.textContent = busy ? 'Procesando...' : 'Aplicar cambios al proyecto';
+        }
+        [cancelBtn, closeBtn, uploadBtn].forEach((el) => {
+          if (el) el.disabled = busy;
+        });
+      }
+
+      function setZipExportBusyState(busy, label = 'Exportar ZIP para GitHub') {
+        isZipExportBusy = busy;
+        const btn = document.getElementById('exportGithubZipBtn');
+        const labelEl = document.getElementById('exportGithubZipBtnLabel');
+        if (btn) {
+          btn.disabled = busy;
+          btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+        }
+        if (labelEl) {
+          labelEl.textContent = label;
+        }
+      }
+
+      // =========================================================================
+      // HASH FNV-1A 32-BIT (UTF-8) PARA MANIFIESTO DE INTEGRIDAD TÁNTALO
+      // =========================================================================
+      function fnv1a32FromBytes(bytes) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < bytes.length; i++) {
+          h ^= bytes[i];
+          h = Math.imul(h, 0x01000193);
+        }
+        return (h >>> 0).toString(16).padStart(8, '0');
+      }
+
+      function fnv1a32Utf8(str) {
+        return fnv1a32FromBytes(UTF8_ENCODER.encode(str || ''));
+      }
+
+      function countTextLines(str) {
+        if (!str) return 0;
+        let count = 1;
+        for (let i = 0; i < str.length; i++) {
+          if (str.charCodeAt(i) === 10) count++;
+        }
+        return count;
+      }
+
+      function computeGlobalManifestHash(entries) {
+        if (!entries || entries.length === 0) return fnv1a32Utf8('');
+        const signatureParts = new Array(entries.length);
+        for (let i = 0; i < entries.length; i++) {
+          signatureParts[i] = `${entries[i].path}:${entries[i].hash}`;
+        }
+        return fnv1a32Utf8(signatureParts.join('\n'));
+      }
+
+      // =========================================================================
+      // CAPA DE PERSISTENCIA INDEXEDDB (CON CONTROL DE ERRORES Y ABORT)
+      // =========================================================================
+      function ensureDatabaseReady() {
+        if (!db) {
+          throw new Error('IndexedDB no está inicializado');
+        }
+      }
+
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          try {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+            request.onupgradeneeded = (event) => {
+              const database = event.target.result;
+              if (!database.objectStoreNames.contains(STORE_PROJECTS)) {
+                database.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
+              }
+              if (!database.objectStoreNames.contains(STORE_FILES)) {
+                const fileStore = database.createObjectStore(STORE_FILES, { keyPath: 'id' });
+                fileStore.createIndex('projectId', 'projectId', { unique: false });
+              }
+            };
+
+            request.onsuccess = (event) => {
+              db = event.target.result;
+              resolve(db);
+            };
+
+            request.onerror = (event) => {
+              reject(event.target.error || new Error('No se pudo abrir IndexedDB'));
+            };
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      function dbGetAllProjects() {
+        return new Promise((resolve, reject) => {
+          try {
+            ensureDatabaseReady();
+            const tx = db.transaction([STORE_PROJECTS], 'readonly');
+            const store = tx.objectStore(STORE_PROJECTS);
+            const req = store.getAll();
+            req.onsuccess = () => {
+              const list = req.result || [];
+              list.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+              resolve(list);
+            };
+            req.onerror = () => reject(req.error || new Error('Error leyendo proyectos'));
+            tx.onabort = () => reject(tx.error || new Error('Lectura de proyectos abortada'));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      function dbGetProjectFiles(projectId) {
+        return new Promise((resolve, reject) => {
+          try {
+            ensureDatabaseReady();
+            const tx = db.transaction([STORE_FILES], 'readonly');
+            const store = tx.objectStore(STORE_FILES);
+            const idx = store.index('projectId');
+            const req = idx.getAll(projectId);
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error || new Error('Error leyendo archivos del proyecto'));
+            tx.onabort = () => reject(tx.error || new Error('Lectura de archivos abortada'));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      function dbSaveProjectAndReplaceFiles(projectMeta, filesArray) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const fail = (err) => {
+            if (!settled) {
+              settled = true;
+              reject(err || new Error('Error guardando proyecto en IndexedDB'));
+            }
+          };
+
+          try {
+            ensureDatabaseReady();
+            const tx = db.transaction([STORE_PROJECTS, STORE_FILES], 'readwrite');
+            const projectStore = tx.objectStore(STORE_PROJECTS);
+            const fileStore = tx.objectStore(STORE_FILES);
+            const idx = fileStore.index('projectId');
+
+            // Borrar archivos previos de este proyecto
+            const cursorReq = idx.openKeyCursor(IDBKeyRange.only(projectMeta.id));
+            cursorReq.onsuccess = (e) => {
+              try {
+                const cursor = e.target.result;
+                if (cursor) {
+                  fileStore.delete(cursor.primaryKey);
+                  cursor.continue();
+                } else {
+                  for (let i = 0; i < filesArray.length; i++) {
+                    const f = filesArray[i];
+                    fileStore.put({
+                      ...f,
+                      id: `${projectMeta.id}::${f.path}`,
+                      projectId: projectMeta.id
+                    });
+                  }
+                  projectStore.put(projectMeta);
+                }
+              } catch (innerErr) {
+                try { tx.abort(); } catch {}
+                fail(innerErr);
+              }
+            };
+            cursorReq.onerror = () => fail(cursorReq.error);
+
+            tx.oncomplete = () => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+            tx.onerror = () => fail(tx.error);
+            tx.onabort = () => fail(tx.error || new DOMException('Transacción abortada', 'AbortError'));
+          } catch (err) {
+            fail(err);
+          }
+        });
+      }
+
+      function dbPutSingleFileAndTouchProject(projectMeta, fileRecord) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const fail = (err) => {
+            if (!settled) {
+              settled = true;
+              reject(err || new Error('Error guardando archivo en IndexedDB'));
+            }
+          };
+
+          try {
+            ensureDatabaseReady();
+            const tx = db.transaction([STORE_PROJECTS, STORE_FILES], 'readwrite');
+            tx.objectStore(STORE_FILES).put({
+              ...fileRecord,
+              id: `${projectMeta.id}::${fileRecord.path}`,
+              projectId: projectMeta.id
+            });
+            tx.objectStore(STORE_PROJECTS).put(projectMeta);
+            tx.oncomplete = () => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+            tx.onerror = () => fail(tx.error);
+            tx.onabort = () => fail(tx.error || new DOMException('Transacción abortada', 'AbortError'));
+          } catch (err) {
+            fail(err);
+          }
+        });
+      }
+
+      function dbDeleteSingleFileAndTouchProject(projectMeta, filePath) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const fail = (err) => {
+            if (!settled) {
+              settled = true;
+              reject(err || new Error('Error eliminando archivo de IndexedDB'));
+            }
+          };
+
+          try {
+            ensureDatabaseReady();
+            const tx = db.transaction([STORE_PROJECTS, STORE_FILES], 'readwrite');
+            tx.objectStore(STORE_FILES).delete(`${projectMeta.id}::${filePath}`);
+            tx.objectStore(STORE_PROJECTS).put(projectMeta);
+            tx.oncomplete = () => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+            tx.onerror = () => fail(tx.error);
+            tx.onabort = () => fail(tx.error || new DOMException('Transacción abortada', 'AbortError'));
+          } catch (err) {
+            fail(err);
+          }
+        });
+      }
+
+      function dbDeleteProject(projectId) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const fail = (err) => {
+            if (!settled) {
+              settled = true;
+              reject(err || new Error('Error eliminando proyecto de IndexedDB'));
+            }
+          };
+
+          try {
+            ensureDatabaseReady();
+            const tx = db.transaction([STORE_PROJECTS, STORE_FILES], 'readwrite');
+            tx.objectStore(STORE_PROJECTS).delete(projectId);
+            const fileStore = tx.objectStore(STORE_FILES);
+            const idx = fileStore.index('projectId');
+            const cursorReq = idx.openKeyCursor(IDBKeyRange.only(projectId));
+            cursorReq.onsuccess = (e) => {
+              try {
+                const cursor = e.target.result;
+                if (cursor) {
+                  fileStore.delete(cursor.primaryKey);
+                  cursor.continue();
+                }
+              } catch (innerErr) {
+                try { tx.abort(); } catch {}
+                fail(innerErr);
+              }
+            };
+            cursorReq.onerror = () => fail(cursorReq.error);
+            tx.oncomplete = () => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+            tx.onerror = () => fail(tx.error);
+            tx.onabort = () => fail(tx.error || new DOMException('Transacción abortada', 'AbortError'));
+          } catch (err) {
+            fail(err);
+          }
+        });
+      }
+
+      // =========================================================================
+      // UTILIDADES DE RUTAS, CLASIFICACIÓN Y ÁRBOLES
+      // =========================================================================
+      function revokeTrackedUrls() {
+        for (const url of activeObjectUrls) {
+          URL.revokeObjectURL(url);
+        }
+        activeObjectUrls = [];
+      }
+
+      function trackObjectUrl(blob) {
+        const url = URL.createObjectURL(blob);
+        activeObjectUrls.push(url);
+        return url;
+      }
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        const val = bytes / Math.pow(1024, i);
+        return `${i === 0 ? val : val.toFixed(2)} ${units[i]}`;
+      }
+
+      function formatDate(isoStr) {
+        try {
+          return new Date(isoStr).toLocaleString('es-ES', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch {
+          return String(isoStr || '');
+        }
+      }
+
+      function sanitizePath(rawPath) {
+        return (rawPath || '')
+          .replace(/\\/g, '/')
+          .replace(/^\/+/, '')
+          .split('/')
+          .filter((seg) => seg && seg !== '.' && seg !== '..')
+          .join('/');
+      }
+
+      function slugifyFilename(name) {
+        return (name || 'proyecto')
+          .trim()
+          .replace(/[^a-zA-Z0-9._-]/g, '-')
+          .replace(/-+/g, '-') || 'proyecto';
+      }
+
+      function triggerBlobDownload(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function isExcludedEnvPath(relativePath) {
+        const segments = relativePath.split('/').filter(Boolean);
+        if (segments.length === 0) return true;
+        const fileName = segments[segments.length - 1];
+        if (fileName === '.DS_Store' || fileName === 'Thumbs.db') return true;
+        for (let i = 0; i < segments.length - 1; i++) {
+          if (EXCLUDED_DIRS.has(segments[i])) return true;
+        }
+        return false;
+      }
+
+      function detectFileKind(path, uint8Array) {
+        const segments = path.split('/');
+        const fileNameLower = segments[segments.length - 1].toLowerCase();
+
+        if (BINARY_LOCK_NAMES.has(fileNameLower)) return 'asset';
+
+        const dotIdx = fileNameLower.lastIndexOf('.');
+        if (dotIdx !== -1) {
+          const ext = fileNameLower.slice(dotIdx);
+          if (BINARY_EXTENSIONS.has(ext)) return 'asset';
+        }
+
+        if (uint8Array && uint8Array.length > 0) {
+          const checkLen = Math.min(uint8Array.length, 4096);
+          for (let i = 0; i < checkLen; i++) {
+            if (uint8Array[i] === 0) return 'asset';
+          }
+        }
+
+        return 'code';
+      }
+
+      function guessMimeType(path) {
+        const lower = (path || '').toLowerCase();
+        if (lower.endsWith('.png')) return 'image/png';
+        if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+        if (lower.endsWith('.svg')) return 'image/svg+xml';
+        if (lower.endsWith('.webp')) return 'image/webp';
+        if (lower.endsWith('.gif')) return 'image/gif';
+        if (lower.endsWith('.ico')) return 'image/x-icon';
+        if (lower.endsWith('.mp3')) return 'audio/mpeg';
+        if (lower.endsWith('.wav')) return 'audio/wav';
+        if (lower.endsWith('.ogg')) return 'audio/ogg';
+        if (lower.endsWith('.mp4')) return 'video/mp4';
+        if (lower.endsWith('.webm')) return 'video/webm';
+        if (lower.endsWith('.pdf')) return 'application/pdf';
+        if (lower.endsWith('.woff2')) return 'font/woff2';
+        if (lower.endsWith('.woff')) return 'font/woff';
+        if (lower.endsWith('.ttf')) return 'font/ttf';
+        return 'application/octet-stream';
+      }
+
+      function compareHierarchicalPaths(pathA, pathB) {
+        const segA = pathA.split('/');
+        const segB = pathB.split('/');
+        const minLen = Math.min(segA.length, segB.length);
+
+        for (let i = 0; i < minLen; i++) {
+          const isLastA = i === segA.length - 1;
+          const isLastB = i === segB.length - 1;
+          if (isLastA !== isLastB) return isLastA ? 1 : -1;
+          if (segA[i] !== segB[i]) {
+            return segA[i].localeCompare(segB[i], 'es', { numeric: true, sensitivity: 'base' });
+          }
+        }
+        return segA.length - segB.length;
+      }
+
+      function stripCommonWrapperRoot(items) {
+        if (items.length === 0) return { items, detectedRoot: null };
+        const roots = new Set();
+        for (const item of items) {
+          const parts = item.path.split('/');
+          if (parts.length < 2) {
+            return { items, detectedRoot: null };
+          }
+          roots.add(parts[0]);
+        }
+        if (roots.size === 1) {
+          const wrapper = Array.from(roots)[0];
+          const stripped = items.map((item) => ({
+            ...item,
+            path: item.path.slice(wrapper.length + 1)
+          }));
+          return { items: stripped, detectedRoot: wrapper };
+        }
+        return { items, detectedRoot: null };
+      }
+
+      function buildAsciiTree(sortedPaths, rootLabel) {
+        const root = {};
+        for (const fullPath of sortedPaths) {
+          const parts = fullPath.split('/').filter(Boolean);
+          let node = root;
+          for (let i = 0; i < parts.length; i++) {
+            const part = parts[i];
+            const isFile = i === parts.length - 1;
+            if (!node[part]) node[part] = isFile ? null : {};
+            if (!isFile) node = node[part];
+          }
+        }
+
+        const lines = [`${rootLabel}/`];
+        function walk(current, prefix) {
+          const keys = Object.keys(current).sort((a, b) => {
+            const aDir = current[a] !== null;
+            const bDir = current[b] !== null;
+            if (aDir !== bDir) return aDir ? -1 : 1;
+            return a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+          });
+
+          keys.forEach((key, idx) => {
+            const isLast = idx === keys.length - 1;
+            const branch = isLast ? '└── ' : '├── ';
+            const isDir = current[key] !== null;
+            lines.push(`${prefix}${branch}${key}${isDir ? '/' : ''}`);
+            if (isDir) {
+              walk(current[key], prefix + (isLast ? '    ' : '│   '));
+            }
+          });
+        }
+        walk(root, '');
+        return lines.join('\n');
+      }
+
+      // =========================================================================
+      // COPIADO FIABLE AL PORTAPAPELES (ASYNC CLIPBOARD API + FALLBACK)
+      // =========================================================================
+      async function copyTextReliably(text) {
+        if (!text) {
+          return { ok: false, reason: 'empty' };
+        }
+
+        let primaryError = null;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(text);
+            return { ok: true, method: 'clipboard-api' };
+          } catch (err) {
+            primaryError = err;
+          }
+        }
+
+        // Respaldo con <textarea> temporal + execCommand('copy')
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.setAttribute('aria-hidden', 'true');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+
+        try {
+          ta.focus({ preventScroll: true });
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const copied = document.execCommand('copy');
+          if (copied) {
+            return { ok: true, method: 'execCommand' };
+          }
+          return {
+            ok: false,
+            reason: 'rejected',
+            error: primaryError || new Error('execCommand("copy") devolvió false')
+          };
+        } catch (fallbackErr) {
+          return {
+            ok: false,
+            reason: 'rejected',
+            error: fallbackErr || primaryError
+          };
+        } finally {
+          document.body.removeChild(ta);
+        }
+      }
+
+      // =========================================================================
+      // SERIALIZACIÓN EFICIENTE DE CONTEXTO IA Y EXPORTACIÓN POR LOTES
+      // =========================================================================
+      function buildInstructionsHeader(batchInfo) {
+        const lines = [
+          '=== INSTRUCCIONES PARA IA (TÁNTALO) ===',
+          'Este documento contiene exclusivamente los archivos de código y configuración del proyecto.',
+          'Los activos binarios (imágenes, iconos, audio, fuentes) están resguardados aparte en Tántalo.'
+        ];
+
+        if (batchInfo) {
+          lines.push(
+            `Lote ${batchInfo.partNumber} de ${batchInfo.totalParts} (${batchInfo.filesInBatch} de ${batchInfo.totalProjectFiles} archivos de código del proyecto).`
+          );
+          if (batchInfo.oversizedSingleFile) {
+            lines.push(
+              'Nota: este archivo supera individualmente el límite configurado y se incluye íntegro en su propio lote.'
+            );
+          }
+        }
+
+        lines.push(
+          'Cuando devuelvas archivos modificados o nuevos, usa EXACTAMENTE este formato por archivo:',
+          '=== ARCHIVO: ruta/relativa/archivo.ext ===',
+          '(contenido completo del archivo)',
+          '=== FIN ARCHIVO: ruta/relativa/archivo.ext ==='
+        );
+
+        return lines.join('\n');
+      }
+
+      function serializeCodeEntries(codeFiles) {
+        const sortedCode = [...codeFiles].sort((a, b) => compareHierarchicalPaths(a.path, b.path));
+        const entries = new Array(sortedCode.length);
+
+        for (let i = 0; i < sortedCode.length; i++) {
+          const f = sortedCode[i];
+          const normalized = (f.content || '').replace(/\r\n/g, '\n');
+          const cleanBody = normalized.endsWith('\n') ? normalized.slice(0, -1) : normalized;
+          const bodyBytes = UTF8_ENCODER.encode(cleanBody);
+          const codeBytes = bodyBytes.byteLength;
+          const lines = countTextLines(cleanBody);
+          const hash = fnv1a32FromBytes(bodyBytes);
+
+          const block = [
+            CONTEXT_SEP,
+            `=== ARCHIVO: ${f.path} ===`,
+            `[METADATOS: bytes=${codeBytes} | lineas=${lines} | hash=${hash}]`,
+            CONTEXT_SEP,
+            cleanBody,
+            `=== FIN ARCHIVO: ${f.path} ===`
+          ].join('\n');
+
+          const blockBytes = UTF8_ENCODER.encode(block).byteLength;
+
+          entries[i] = {
+            path: f.path,
+            codeBytes,
+            blockBytes,
+            lines,
+            hash,
+            block
+          };
+        }
+
+        return entries;
+      }
+
+      function assembleContextDocument(entries, projectName, batchInfo = null) {
+        const paths = entries.map((e) => e.path);
+        const sections = [];
+
+        sections.push(buildInstructionsHeader(batchInfo));
+        sections.push('=== ESTRUCTURA JERÁRQUICA ===\n' + buildAsciiTree(paths, projectName));
+
+        if (batchInfo) {
+          const indexLines = ['=== ÍNDICE DEL LOTE ==='];
+          for (let i = 0; i < entries.length; i++) {
+            indexLines.push(`  - ${entries[i].path} (${formatBytes(entries[i].codeBytes)}, ${entries[i].lines} líneas)`);
+          }
+          sections.push(indexLines.join('\n'));
+        }
+
+        const editableSection =
+          entries.length > 0
+            ? '=== ARCHIVOS EDITABLES ===\n' + entries.map((e) => e.block).join('\n\n')
+            : '=== ARCHIVOS EDITABLES ===';
+
+        const contentWithoutManifest =
+          sections[0] +
+          '\n' +
+          sections.slice(1).join('\n\n') +
+          '\n\n' +
+          editableSection +
+          '\n\n';
+
+        const contentBytes = UTF8_ENCODER.encode(contentWithoutManifest).byteLength;
+        const contentLines = countTextLines(contentWithoutManifest);
+        const globalHash = computeGlobalManifestHash(entries);
+
+        const manifestLines = [
+          '=== MANIFIESTO DE INTEGRIDAD TÁNTALO ===',
+          `Proyecto: ${projectName}`
+        ];
+
+        if (batchInfo) {
+          manifestLines.push(
+            `Lote: ${batchInfo.partNumber}/${batchInfo.totalParts} | Archivos totales del proyecto: ${batchInfo.totalProjectFiles}`
+          );
+        }
+
+        manifestLines.push(
+          `Archivos esperados: ${entries.length} | Archivos incluidos: ${entries.length}`,
+          `Hash global de bloque: ${globalHash}`,
+          `Líneas de contenido (sin manifiesto): ${contentLines}`,
+          `Tamaño UTF-8 de contenido (sin manifiesto): ${contentBytes} bytes`
+        );
+
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          manifestLines.push(
+            `  - ${e.path} [${e.codeBytes} B código / ${e.blockBytes} B bloque, ${e.lines} líneas, hash=${e.hash}]`
+          );
+        }
+        manifestLines.push('=== FIN MANIFIESTO DE INTEGRIDAD ===');
+
+        const fullText = contentWithoutManifest + manifestLines.join('\n');
+        const totalBytes = UTF8_ENCODER.encode(fullText).byteLength;
+
+        return {
+          text: fullText,
+          totalBytes,
+          approxTokens: Math.round(fullText.length / 4),
+          globalHash
+        };
+      }
+
+      function buildContextBatches(entries, projectName, maxBytesPerBatch) {
+        if (!entries || entries.length === 0) return [];
+
+        const safeLimit = Math.max(20 * 1024, maxBytesPerBatch || DEFAULT_BATCH_MAX_KB * 1024);
+        // Margen estimado para cabecera, árbol, índice y manifiesto de cada lote
+        const baseOverhead = 1400;
+        const rawGroups = [];
+
+        let currentGroup = [];
+        let currentEstimate = baseOverhead;
+
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          // Coste aproximado del bloque + su línea en índice + manifiesto + árbol
+          const entryOverhead = entry.path.length * 3 + 160;
+          const entryCost = entry.blockBytes + entryOverhead;
+
+          if (currentGroup.length === 0) {
+            currentGroup.push(entry);
+            currentEstimate = baseOverhead + entryCost;
+            // Si este archivo por sí solo ya alcanza o supera el límite, cerramos el lote íntegro
+            if (currentEstimate >= safeLimit) {
+              rawGroups.push({
+                entries: currentGroup,
+                oversizedSingleFile: entryCost > safeLimit
+              });
+              currentGroup = [];
+              currentEstimate = baseOverhead;
+            }
+          } else if (currentEstimate + entryCost <= safeLimit) {
+            currentGroup.push(entry);
+            currentEstimate += entryCost;
+          } else {
+            rawGroups.push({
+              entries: currentGroup,
+              oversizedSingleFile: false
+            });
+            currentGroup = [entry];
+            currentEstimate = baseOverhead + entryCost;
+            if (currentEstimate >= safeLimit) {
+              rawGroups.push({
+                entries: currentGroup,
+                oversizedSingleFile: entryCost > safeLimit
+              });
+              currentGroup = [];
+              currentEstimate = baseOverhead;
+            }
+          }
+        }
+
+        if (currentGroup.length > 0) {
+          rawGroups.push({
+            entries: currentGroup,
+            oversizedSingleFile: false
+          });
+        }
+
+        const totalParts = rawGroups.length;
+        const totalProjectFiles = entries.length;
+        const padWidth = String(totalParts).length < 2 ? 2 : String(totalParts).length;
+        const slug = slugifyFilename(projectName);
+
+        return rawGroups.map((group, idx) => {
+          const partNumber = idx + 1;
+          const doc = assembleContextDocument(group.entries, projectName, {
+            partNumber,
+            totalParts,
+            filesInBatch: group.entries.length,
+            totalProjectFiles,
+            oversizedSingleFile: group.oversizedSingleFile
+          });
+
+          const partStr = String(partNumber).padStart(padWidth, '0');
+          const totalStr = String(totalParts).padStart(padWidth, '0');
+
+          return {
+            partNumber,
+            totalParts,
+            fileName: `${slug}_contexto_ia_lote_${partStr}_de_${totalStr}.txt`,
+            entries: group.entries,
+            oversizedSingleFile: group.oversizedSingleFile || doc.totalBytes > safeLimit,
+            text: doc.text,
+            totalBytes: doc.totalBytes,
+            approxTokens: doc.approxTokens,
+            globalHash: doc.globalHash
+          };
+        });
+      }
+
+      // =========================================================================
+      // IMPORTACIÓN DE ZIP / CARPETA DESCOMPRIMIDA / ARCHIVOS SUELTOS
+      // =========================================================================
+      async function processRawEntriesAndSave(rawEntries, fallbackName) {
+        // 1. Filtrar entorno y limpiar rutas
+        const filtered = [];
+        for (let i = 0; i < rawEntries.length; i++) {
+          const entry = rawEntries[i];
+          const clean = sanitizePath(entry.rawPath);
+          if (!clean || isExcludedEnvPath(clean)) continue;
+          filtered.push({ ...entry, path: clean });
+        }
+
+        if (filtered.length === 0) {
+          showToast('No se encontraron archivos válidos para importar', 'warning');
+          return;
+        }
+
+        setImportBusyState(true, `Clasificando ${filtered.length} archivo(s)...`);
+
+        // 2. Eliminar carpeta raíz envolvente común
+        const { items: normalizedItems, detectedRoot } = stripCommonWrapperRoot(filtered);
+
+        // 3. Clasificar en 'code' vs 'asset'
+        const decoder = new TextDecoder('utf-8', { fatal: false });
+        const nowIso = new Date().toISOString();
+        const finalRecords = [];
+
+        for (let i = 0; i < normalizedItems.length; i++) {
+          const item = normalizedItems[i];
+          const bytes = item.uint8Array;
+          const kind = detectFileKind(item.path, bytes);
+          const mimeType = item.mimeType || guessMimeType(item.path);
+
+          if (kind === 'code') {
+            const textContent = decoder.decode(bytes).replace(/\r\n/g, '\n');
+            finalRecords.push({
+              path: item.path,
+              kind: 'code',
+              content: textContent,
+              mimeType: 'text/plain;charset=utf-8',
+              size: bytes.byteLength,
+              updatedAt: nowIso
+            });
+          } else {
+            const blob = new Blob([bytes], { type: mimeType });
+            finalRecords.push({
+              path: item.path,
+              kind: 'asset',
+              blob,
+              mimeType,
+              size: bytes.byteLength,
+              updatedAt: nowIso
+            });
+          }
+        }
+
+        finalRecords.sort((a, b) => compareHierarchicalPaths(a.path, b.path));
+
+        const codeCount = finalRecords.filter((r) => r.kind === 'code').length;
+        const assetCount = finalRecords.filter((r) => r.kind === 'asset').length;
+
+        const customName = document.getElementById('importProjectNameInput').value.trim();
+        const resolvedName =
+          importTargetMode === 'reimport' && activeProject
+            ? activeProject.name
+            : customName || detectedRoot || fallbackName || 'Proyecto Sin Título';
+
+        const projectMeta = {
+          id: importTargetMode === 'reimport' && activeProject
+            ? activeProject.id
+            : `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          name: resolvedName,
+          codeCount,
+          assetCount,
+          createdAt: importTargetMode === 'reimport' && activeProject ? activeProject.createdAt : nowIso,
+          updatedAt: nowIso
+        };
+
+        setImportBusyState(true, `Guardando ${finalRecords.length} archivo(s) en IndexedDB...`);
+        await dbSaveProjectAndReplaceFiles(projectMeta, finalRecords);
+        closeImportModal(true);
+        await openProjectWorkspace(projectMeta.id);
+        showToast(`Proyecto "${resolvedName}" guardado (${codeCount} código, ${assetCount} activos)`);
+      }
+
+      async function handleZipFileSelected(file) {
+        if (!file || isImportBusy) return;
+        setImportBusyState(true, `Descomprimiendo "${file.name}"...`);
+        try {
+          const buffer = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buffer);
+          const rawEntries = [];
+          const tasks = [];
+
+          zip.forEach((rawPath, zipEntry) => {
+            if (zipEntry.dir) return;
+            tasks.push(
+              zipEntry.async('uint8array').then((uint8) => {
+                rawEntries.push({
+                  rawPath,
+                  uint8Array: uint8,
+                  mimeType: guessMimeType(rawPath)
+                });
+              })
+            );
+          });
+
+          await Promise.all(tasks);
+          const baseName = file.name.replace(/\.zip$/i, '');
+          await processRawEntriesAndSave(rawEntries, baseName);
+        } catch (err) {
+          console.error('Error importando ZIP:', err);
+          showToast(describeError(err, 'Error al importar el archivo .zip'), 'error');
+        } finally {
+          setImportBusyState(false);
+        }
+      }
+
+      async function handleFileListSelected(fileList, isDirectoryMode) {
+        if (!fileList || fileList.length === 0 || isImportBusy) return;
+        setImportBusyState(true, `Leyendo ${fileList.length} archivo(s)...`);
+        try {
+          const rawEntries = [];
+          let fallbackName = 'Proyecto-Importado';
+
+          for (let i = 0; i < fileList.length; i++) {
+            const file = fileList[i];
+            const relPath = isDirectoryMode && file.webkitRelativePath ? file.webkitRelativePath : file.name;
+            if (i === 0 && isDirectoryMode && file.webkitRelativePath) {
+              fallbackName = file.webkitRelativePath.split('/')[0] || fallbackName;
+            }
+            // Omitir archivos excluidos antes de cargar su ArrayBuffer en memoria
+            const candidateClean = sanitizePath(relPath);
+            if (!candidateClean || isExcludedEnvPath(candidateClean)) continue;
+
+            if (i > 0 && i % 40 === 0) {
+              setImportBusyState(true, `Leyendo archivos (${i}/${fileList.length})...`);
+            }
+
+            const buf = await file.arrayBuffer();
+            rawEntries.push({
+              rawPath: relPath,
+              uint8Array: new Uint8Array(buf),
+              mimeType: file.type || guessMimeType(relPath)
+            });
+          }
+
+          await processRawEntriesAndSave(rawEntries, fallbackName);
+        } catch (err) {
+          console.error('Error importando archivos:', err);
+          showToast(describeError(err, 'Error al importar los archivos seleccionados'), 'error');
+        } finally {
+          setImportBusyState(false);
+        }
+      }
+
+      // =========================================================================
+      // RENDERIZADO DEL DASHBOARD DE PROYECTOS
+      // =========================================================================
+      async function renderDashboard() {
+        try {
+          revokeTrackedUrls();
+          activeProject = null;
+          activeProjectFiles = [];
+          cachedSerializedCodeEntries = [];
+          cachedContextBatches = [];
+          generatedContextText = '';
+
+          document.getElementById('dashboardView').classList.remove('hidden');
+          document.getElementById('workspaceView').classList.add('hidden');
+          document.getElementById('backToDashboardBtn').classList.add('hidden');
+          document.getElementById('backToDashboardBtn').classList.remove('flex');
+          document.getElementById('openImportModalHeaderBtn').classList.remove('hidden');
+          document.getElementById('exportGithubZipBtn').classList.add('hidden');
+          document.getElementById('exportGithubZipBtn').classList.remove('flex');
+
+          document.getElementById('headerTitle').textContent = 'Tántalo';
+          document.getElementById('headerSubtitle').textContent =
+            'Desmembramiento, sustitución y reensamblaje de repositorios para IA';
+
+          const projects = await dbGetAllProjects();
+          document.getElementById('projectsCountLabel').textContent =
+            `${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'}`;
+
+          const grid = document.getElementById('projectsGrid');
+          if (projects.length === 0) {
+            grid.innerHTML = `
+              <div class="col-span-full relative overflow-hidden rounded-[16px] border border-[#2A2A35] bg-[#1A1A24]/60 p-12 text-center space-y-3">
+                <!-- Marca de agua geométrica discreta evocativa de Tántalo / Pélope -->
+                <svg
+                  class="mx-auto w-14 h-14 opacity-20"
+                  viewBox="0 0 28 28"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                >
+                  <path d="M7 5.5H21" stroke="#00E5FF" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M8.5 8.5L6.5 14.5L9.5 22.5H13.5V8.5H8.5Z" stroke="#00E5FF" stroke-width="1.3" stroke-linejoin="round"/>
+                  <path d="M15.5 15.5V22.5H18.5L21.5 15.5H15.5Z" stroke="#00E5FF" stroke-width="1.3" stroke-linejoin="round"/>
+                  <path d="M16.2 7.8H20.2L22.2 13.2H16.2V7.8Z" fill="#F4EFE6" stroke="#F4EFE6" stroke-width="1.1" stroke-linejoin="round"/>
+                </svg>
+                <p class="text-sm font-semibold text-white">No hay proyectos almacenados</p>
+                <p class="text-xs text-[#8B8B99]">Selecciona <span class="text-[#00E5FF] font-semibold">+ Nuevo proyecto</span> o arrastra un archivo .zip para comenzar.</p>
+              </div>
+            `;
+            return;
+          }
+
+          grid.innerHTML = projects
+            .map((proj) => {
+              const safeId = escapeHtml(proj.id);
+              const safeName = escapeHtml(proj.name);
+              const safeDate = escapeHtml(formatDate(proj.updatedAt));
+              const safeCodeCount = escapeHtml(proj.codeCount ?? 0);
+              const safeAssetCount = escapeHtml(proj.assetCount ?? 0);
+
+              return `
+                <div class="rounded-[16px] border border-[#2A2A35] bg-[#1A1A24] hover:border-[#00E5FF]/60 p-5 flex flex-col justify-between gap-4 transition-all">
+                  <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="text-base font-bold text-white truncate" title="${safeName}">${safeName}</h3>
+                      <button
+                        type="button"
+                        data-delete-project="${safeId}"
+                        class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#FF007F] text-[#8B8B99] hover:text-[#FF007F] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        title="Eliminar proyecto"
+                      >
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                    <p class="font-mono text-[11px] text-[#8B8B99]">
+                      Actualizado: ${safeDate}
+                    </p>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div class="p-2.5 rounded-xl bg-[#0F0F13] border border-[#2A2A35]">
+                      <div class="text-[10px] text-[#8B8B99] uppercase font-semibold">Contexto IA</div>
+                      <div class="font-mono text-sm font-bold text-[#00E5FF] mt-0.5">${safeCodeCount} archivos</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-[#0F0F13] border border-[#2A2A35]">
+                      <div class="text-[10px] text-[#8B8B99] uppercase font-semibold">Activos / Binarios</div>
+                      <div class="font-mono text-sm font-bold text-[#F4EFE6] mt-0.5">${safeAssetCount} archivos</div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-open-project="${safeId}"
+                    class="w-full min-h-[40px] px-4 py-2 rounded-full bg-[#00E5FF]/15 border border-[#00E5FF] text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#0F0F13] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Abrir proyecto</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              `;
+            })
+            .join('');
+
+          lucide.createIcons();
+
+          grid.querySelectorAll('[data-open-project]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              openProjectWorkspace(btn.getAttribute('data-open-project'));
+            });
+          });
+
+          grid.querySelectorAll('[data-delete-project]').forEach((btn) => {
+            btn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              const id = btn.getAttribute('data-delete-project');
+              btn.disabled = true;
+              try {
+                await dbDeleteProject(id);
+                await renderDashboard();
+                showToast('Proyecto eliminado de IndexedDB');
+              } catch (err) {
+                console.error('Error eliminando proyecto:', err);
+                btn.disabled = false;
+                showToast(describeError(err, 'No se pudo eliminar el proyecto'), 'error');
+              }
+            });
+          });
+        } catch (err) {
+          console.error('Error cargando dashboard:', err);
+          showToast(describeError(err, 'No se pudieron cargar los proyectos guardados'), 'error');
+        }
+      }
+
+      // =========================================================================
+      // ESPACIO DE TRABAJO DEL PROYECTO ACTIVO
+      // =========================================================================
+      async function openProjectWorkspace(projectId) {
+        try {
+          const projects = await dbGetAllProjects();
+          const found = projects.find((p) => p.id === projectId);
+          if (!found) {
+            await renderDashboard();
+            return;
+          }
+
+          activeProject = found;
+          activeProjectFiles = await dbGetProjectFiles(projectId);
+          activeProjectFiles.sort((a, b) => compareHierarchicalPaths(a.path, b.path));
+
+          document.getElementById('dashboardView').classList.add('hidden');
+          document.getElementById('workspaceView').classList.remove('hidden');
+
+          document.getElementById('backToDashboardBtn').classList.remove('hidden');
+          document.getElementById('backToDashboardBtn').classList.add('flex');
+          document.getElementById('openImportModalHeaderBtn').classList.add('hidden');
+          document.getElementById('exportGithubZipBtn').classList.remove('hidden');
+          document.getElementById('exportGithubZipBtn').classList.add('flex');
+
+          document.getElementById('headerTitle').textContent = activeProject.name;
+          document.getElementById('headerSubtitle').textContent =
+            `Última actualización: ${formatDate(activeProject.updatedAt)}`;
+
+          refreshAllWorkspacePanels();
+        } catch (err) {
+          console.error('Error abriendo proyecto:', err);
+          showToast(describeError(err, 'No se pudo abrir el proyecto'), 'error');
+        }
+      }
+
+      function refreshAllWorkspacePanels() {
+        revokeTrackedUrls();
+
+        const codeFiles = activeProjectFiles.filter((f) => f.kind === 'code');
+        const assetFiles = activeProjectFiles.filter((f) => f.kind === 'asset');
+
+        document.getElementById('wsBadgeCodeCount').textContent = codeFiles.length;
+        document.getElementById('wsBadgeAssetCount').textContent = assetFiles.length;
+        document.getElementById('wsBadgeTotalCount').textContent = activeProjectFiles.length;
+
+        renderContextTab(codeFiles);
+        renderAssetsTab(assetFiles);
+        renderFullTreeTab(activeProjectFiles);
+        lucide.createIcons();
+      }
+
+      // -------------------------------------------------------------------------
+      // PESTAÑA 1: CONTEXTO IA (CÓDIGO LIMPIO + MANIFIESTO DE INTEGRIDAD)
+      // -------------------------------------------------------------------------
+      function renderContextTab(codeFiles) {
+        cachedSerializedCodeEntries = serializeCodeEntries(codeFiles);
+        const doc = assembleContextDocument(cachedSerializedCodeEntries, activeProject.name, null);
+        generatedContextText = doc.text;
+
+        document.getElementById('contextSizePill').textContent =
+          `${formatBytes(doc.totalBytes)} · ~${doc.approxTokens.toLocaleString('es-ES')} tokens`;
+        document.getElementById('contextFileCountText').textContent =
+          `${cachedSerializedCodeEntries.length} ${cachedSerializedCodeEntries.length === 1 ? 'archivo de código' : 'archivos de código'}`;
+
+        const preEl = document.getElementById('contextPreviewPre');
+        if (generatedContextText.length > 260000) {
+          preEl.textContent =
+            `${generatedContextText.slice(0, 150000)}\n\n... [VISTA PREVIA RECORTADA EN PANTALLA PARA FLUIDEZ (${formatBytes(doc.totalBytes)} COMPLETOS AL COPIAR O DESCARGAR)] ...\n\n${generatedContextText.slice(-60000)}`;
+        } else {
+          preEl.textContent = generatedContextText;
+        }
+      }
+
+      // -------------------------------------------------------------------------
+      // PARSER CON VALIDACIÓN DE MANIFIESTO DE INTEGRIDAD TÁNTALO
+      // -------------------------------------------------------------------------
+      function parseManifestBlock(manifestLines) {
+        const manifest = {
+          project: null,
+          expectedFiles: null,
+          includedFiles: null,
+          globalHash: null,
+          contentLines: null,
+          contentBytes: null,
+          fileEntries: new Map(),
+          closed: false
+        };
+
+        for (let i = 0; i < manifestLines.length; i++) {
+          const trimmed = manifestLines[i].trim();
+          if (trimmed === '=== FIN MANIFIESTO DE INTEGRIDAD ===') {
+            manifest.closed = true;
+            break;
+          }
+
+          let m = trimmed.match(/^Proyecto:\s*(.+)$/);
+          if (m) {
+            manifest.project = m[1].trim();
+            continue;
+          }
+
+          m = trimmed.match(/^Archivos esperados:\s*(\d+)\s*\|\s*Archivos incluidos:\s*(\d+)$/);
+          if (m) {
+            manifest.expectedFiles = Number(m[1]);
+            manifest.includedFiles = Number(m[2]);
+            continue;
+          }
+
+          m = trimmed.match(/^Hash global de bloque:\s*([a-fA-F0-9]{8})$/);
+          if (m) {
+            manifest.globalHash = m[1].toLowerCase();
+            continue;
+          }
+
+          m = trimmed.match(/^Líneas de contenido \(sin manifiesto\):\s*(\d+)$/);
+          if (m) {
+            manifest.contentLines = Number(m[1]);
+            continue;
+          }
+
+          m = trimmed.match(/^Tamaño UTF-8 de contenido \(sin manifiesto\):\s*(\d+)\s*bytes$/);
+          if (m) {
+            manifest.contentBytes = Number(m[1]);
+            continue;
+          }
+
+          // Ejemplo: - index.html [99463 B código / 99740 B bloque, 2157 líneas, hash=27962e16]
+          m = trimmed.match(
+            /^-\s+(.+?)\s+\[(\d+)\s*B\s*código(?:\s*\/\s*(\d+)\s*B\s*bloque)?,\s*(\d+)\s*líneas?,\s*hash=([a-fA-F0-9]{8})\]$/
+          );
+          if (m) {
+            const p = sanitizePath(m[1]);
+            if (p) {
+              manifest.fileEntries.set(p, {
+                path: p,
+                codeBytes: Number(m[2]),
+                blockBytes: m[3] ? Number(m[3]) : null,
+                lines: Number(m[4]),
+                hash: m[5].toLowerCase()
+              });
+            }
+          }
+        }
+
+        return manifest;
+      }
+
+      function validateParsedIntegrity(parsedMap, blockMetaMap, unclosedPaths, manifest) {
+        const issues = [];
+        const fileIssues = [];
+        const hasManifest = manifest !== null;
+        const hasBlockMeta = blockMetaMap.size > 0;
+
+        if (unclosedPaths.length > 0) {
+          for (const p of unclosedPaths) {
+            fileIssues.push({
+              path: p,
+              reason: 'Bloque sin cierre === FIN ARCHIVO === (posible truncado)'
+            });
+          }
+          issues.push(
+            `${unclosedPaths.length} archivo(s) sin delimitador de cierre === FIN ARCHIVO === (posible corte al pegar).`
+          );
+        }
+
+        // Validar metadatos inline [METADATOS: bytes=... | lineas=... | hash=...]
+        blockMetaMap.forEach((meta, path) => {
+          if (!parsedMap.has(path)) return;
+          const body = parsedMap.get(path);
+          const actualBytes = UTF8_ENCODER.encode(body);
+          const actualByteLen = actualBytes.byteLength;
+          const actualLines = countTextLines(body);
+          const actualHash = fnv1a32FromBytes(actualBytes);
+
+          if (
+            (meta.hash && actualHash !== meta.hash) ||
+            (meta.bytes !== null && actualByteLen !== meta.bytes) ||
+            (meta.lines !== null && actualLines !== meta.lines)
+          ) {
+            fileIssues.push({
+              path,
+              reason: `Metadatos de bloque no coinciden (esperado ${meta.bytes} B / ${meta.lines} líneas / hash ${meta.hash}; recibido ${actualByteLen} B / ${actualLines} líneas / hash ${actualHash})`
+            });
+          }
+        });
+
+        if (hasManifest) {
+          if (!manifest.closed) {
+            issues.push('El bloque === MANIFIESTO DE INTEGRIDAD TÁNTALO === está incompleto (posible truncado al final).');
+          }
+
+          if (manifest.expectedFiles !== null && parsedMap.size !== manifest.expectedFiles) {
+            issues.push(
+              `Conteo de archivos no coincide: el manifiesto espera ${manifest.expectedFiles} y se detectaron ${parsedMap.size}.`
+            );
+          }
+
+          const computedEntries = [];
+          manifest.fileEntries.forEach((expected, path) => {
+            if (!parsedMap.has(path)) {
+              fileIssues.push({
+                path,
+                reason: 'Archivo listado en el manifiesto pero ausente en los bloques'
+              });
+              return;
+            }
+
+            const body = parsedMap.get(path);
+            const actualBytes = UTF8_ENCODER.encode(body);
+            const actualByteLen = actualBytes.byteLength;
+            const actualLines = countTextLines(body);
+            const actualHash = fnv1a32FromBytes(actualBytes);
+
+            computedEntries.push({ path, hash: actualHash });
+
+            const diffs = [];
+            if (actualHash !== expected.hash) {
+              diffs.push(`hash ${actualHash} ≠ ${expected.hash}`);
+            }
+            if (actualByteLen !== expected.codeBytes) {
+              diffs.push(`${actualByteLen} B ≠ ${expected.codeBytes} B`);
+            }
+            if (actualLines !== expected.lines) {
+              diffs.push(`${actualLines} líneas ≠ ${expected.lines} líneas`);
+            }
+
+            if (diffs.length > 0) {
+              // Evitar duplicar si ya se registró exactamente el mismo archivo desde blockMeta
+              const alreadyLogged = fileIssues.some((fi) => fi.path === path && fi.reason.includes('Metadatos'));
+              if (!alreadyLogged) {
+                fileIssues.push({
+                  path,
+                  reason: `Discrepancia con manifiesto (${diffs.join(', ')})`
+                });
+              }
+            }
+          });
+
+          if (manifest.globalHash && computedEntries.length === manifest.fileEntries.size && computedEntries.length > 0) {
+            const actualGlobalHash = computeGlobalManifestHash(computedEntries);
+            if (actualGlobalHash !== manifest.globalHash) {
+              issues.push(
+                `Hash global de bloque distinto (${actualGlobalHash} ≠ esperado ${manifest.globalHash}).`
+              );
+            }
+          }
+        }
+
+        let status = 'none';
+        if (issues.length > 0 || fileIssues.length > 0) {
+          status = 'warning';
+        } else if (hasManifest || hasBlockMeta) {
+          status = 'ok';
+        }
+
+        return {
+          hasManifest,
+          hasBlockMeta,
+          status,
+          issues,
+          fileIssues,
+          expectedFiles: manifest?.expectedFiles ?? null,
+          includedFiles: manifest?.includedFiles ?? null
+        };
+      }
+
+      function parseAiContextBlocks(rawText) {
+        const lines = (rawText || '').replace(/\r\n/g, '\n').split('\n');
+        const parsedMap = new Map();
+        const blockMetaMap = new Map();
+        const unclosedPaths = [];
+
+        const START_RE = /^===\s*ARCHIVO:\s*(.+?)\s*===$/;
+        const END_RE = /^===\s*FIN ARCHIVO:\s*(.+?)\s*===$/;
+        const META_RE = /^\[METADATOS:\s*bytes=(\d+)\s*\|\s*lineas=(\d+)\s*\|\s*hash=([a-fA-F0-9]{8})\]$/;
+        const MANIFEST_START_RE = /^===\s*MANIFIESTO DE INTEGRIDAD TÁNTALO\s*===$/;
+        const EDITABLES_HEADER_RE = /^===\s*ARCHIVOS EDITABLES\s*===$/;
+        const INSTRUCTIONS_HEADER_RE = /^===\s*INSTRUCCIONES PARA IA\s*\(TÁNTALO\)\s*===$/;
+
+        // Si el documento incluye la cabecera de Tántalo + sección === ARCHIVOS EDITABLES ===,
+        // iniciamos después de esa sección para no confundir el ejemplo de las instrucciones con un archivo real.
+        let startIndex = 0;
+        let hasInstructionsHeader = false;
+        for (let i = 0; i < Math.min(lines.length, 40); i++) {
+          if (INSTRUCTIONS_HEADER_RE.test(lines[i].trim())) {
+            hasInstructionsHeader = true;
+            break;
+          }
+        }
+        if (hasInstructionsHeader) {
+          for (let i = 0; i < lines.length; i++) {
+            if (EDITABLES_HEADER_RE.test(lines[i].trim())) {
+              startIndex = i + 1;
+              break;
+            }
+          }
+        }
+
+        const isPlaceholderBlock = (path, content) =>
+          path === 'ruta/relativa/archivo.ext' &&
+          content.trim() === '(contenido completo del archivo)';
+
+        const looksLikeRealManifest = (idx) => {
+          const next1 = (lines[idx + 1] || '').trim();
+          const next2 = (lines[idx + 2] || '').trim();
+          return (
+            next1.startsWith('Proyecto:') ||
+            next1.startsWith('Archivos esperados:') ||
+            next2.startsWith('Archivos esperados:')
+          );
+        };
+
+        let currentPath = null;
+        let buffer = [];
+        let manifestStartIdx = -1;
+
+        for (let i = startIndex; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (MANIFEST_START_RE.test(trimmed) && (currentPath === null || looksLikeRealManifest(i))) {
+            if (currentPath !== null) {
+              const content = buffer.join('\n');
+              if (!isPlaceholderBlock(currentPath, content)) {
+                parsedMap.set(currentPath, content);
+                unclosedPaths.push(currentPath);
+              }
+              currentPath = null;
+              buffer = [];
+            }
+            manifestStartIdx = i + 1;
+            break;
+          }
+
+          if (currentPath === null) {
+            const mStart = trimmed.match(START_RE);
+            if (mStart) {
+              currentPath = sanitizePath(mStart[1]);
+              buffer = [];
+
+              // Saltar línea opcional [METADATOS: ...] y capturar valores para verificación
+              if (i + 1 < lines.length) {
+                const mMeta = lines[i + 1].trim().match(META_RE);
+                if (mMeta) {
+                  if (currentPath) {
+                    blockMetaMap.set(currentPath, {
+                      bytes: Number(mMeta[1]),
+                      lines: Number(mMeta[2]),
+                      hash: mMeta[3].toLowerCase()
+                    });
+                  }
+                  i++;
+                }
+              }
+
+              // Saltar línea separadora opcional ===...===
+              if (i + 1 < lines.length && lines[i + 1].trim() === CONTEXT_SEP) {
+                i++;
+              }
+            }
+          } else {
+            const mEnd = trimmed.match(END_RE);
+            if (mEnd && sanitizePath(mEnd[1]) === currentPath) {
+              if (currentPath) {
+                const content = buffer.join('\n');
+                if (!isPlaceholderBlock(currentPath, content)) {
+                  parsedMap.set(currentPath, content);
+                } else {
+                  blockMetaMap.delete(currentPath);
+                }
+              }
+              currentPath = null;
+              buffer = [];
+              continue;
+            }
+
+            // Recuperación si la IA abrió otro archivo sin cerrar el anterior
+            const mNextStart = trimmed.match(START_RE);
+            if (mNextStart) {
+              const nextCandidatePath = sanitizePath(mNextStart[1]);
+              if (nextCandidatePath && nextCandidatePath !== 'ruta/relativa/archivo.ext') {
+                if (currentPath) {
+                  const content = buffer.join('\n');
+                  if (!isPlaceholderBlock(currentPath, content)) {
+                    parsedMap.set(currentPath, content);
+                    unclosedPaths.push(currentPath);
+                  }
+                }
+                currentPath = nextCandidatePath;
+                buffer = [];
+
+                if (i + 1 < lines.length) {
+                  const mMeta = lines[i + 1].trim().match(META_RE);
+                  if (mMeta) {
+                    blockMetaMap.set(currentPath, {
+                      bytes: Number(mMeta[1]),
+                      lines: Number(mMeta[2]),
+                      hash: mMeta[3].toLowerCase()
+                    });
+                    i++;
+                  }
+                }
+                if (i + 1 < lines.length && lines[i + 1].trim() === CONTEXT_SEP) {
+                  i++;
+                }
+                continue;
+              }
+            }
+
+            buffer.push(line);
+          }
+        }
+
+        if (currentPath) {
+          const content = buffer.join('\n');
+          if (!isPlaceholderBlock(currentPath, content)) {
+            parsedMap.set(currentPath, content);
+            unclosedPaths.push(currentPath);
+          }
+        }
+
+        const manifest =
+          manifestStartIdx !== -1 ? parseManifestBlock(lines.slice(manifestStartIdx)) : null;
+
+        parsedMap.integrity = validateParsedIntegrity(
+          parsedMap,
+          blockMetaMap,
+          unclosedPaths,
+          manifest
+        );
+
+        return parsedMap;
+      }
+
+      async function applyContextReplacement() {
+        if (!activeProject || isApplyContextBusy) return;
+        const rawText = document.getElementById('replaceContextTextarea').value;
+        const parsedMap = parseAiContextBlocks(rawText);
+
+        if (parsedMap.size === 0) {
+          showToast('No se detectaron bloques === ARCHIVO: ruta === válidos', 'warning');
+          return;
+        }
+
+        setApplyContextBusyState(true);
+        try {
+          const mode =
+            document.querySelector('input[name="replaceContextMode"]:checked')?.value || 'merge';
+
+          const nowIso = new Date().toISOString();
+          const existingAssets = activeProjectFiles.filter((f) => f.kind === 'asset');
+          const existingCodeMap = new Map(
+            activeProjectFiles.filter((f) => f.kind === 'code').map((f) => [f.path, f])
+          );
+
+          let updatedCount = 0;
+          let createdCount = 0;
+          let deletedCount = 0;
+
+          const nextCodeMap = mode === 'merge' ? new Map(existingCodeMap) : new Map();
+
+          if (mode === 'full') {
+            existingCodeMap.forEach((_val, oldPath) => {
+              if (!parsedMap.has(oldPath)) deletedCount++;
+            });
+          }
+
+          parsedMap.forEach((newContent, path) => {
+            const cleanBody = newContent.replace(/\r\n/g, '\n');
+            const byteLen = UTF8_ENCODER.encode(cleanBody).byteLength;
+
+            if (existingCodeMap.has(path)) {
+              updatedCount++;
+            } else {
+              createdCount++;
+            }
+
+            nextCodeMap.set(path, {
+              path,
+              kind: 'code',
+              content: cleanBody,
+              mimeType: 'text/plain;charset=utf-8',
+              size: byteLen,
+              updatedAt: nowIso
+            });
+          });
+
+          const mergedFiles = [...Array.from(nextCodeMap.values()), ...existingAssets];
+          mergedFiles.sort((a, b) => compareHierarchicalPaths(a.path, b.path));
+
+          const nextProjectMeta = {
+            ...activeProject,
+            codeCount: nextCodeMap.size,
+            assetCount: existingAssets.length,
+            updatedAt: nowIso
+          };
+
+          await dbSaveProjectAndReplaceFiles(nextProjectMeta, mergedFiles);
+
+          activeProject = nextProjectMeta;
+          activeProjectFiles = mergedFiles;
+          document.getElementById('headerSubtitle').textContent =
+            `Última actualización: ${formatDate(activeProject.updatedAt)}`;
+
+          closeReplaceContextModal(true);
+          refreshAllWorkspacePanels();
+
+          showToast(
+            `Contexto aplicado: ${updatedCount} actualizados, ${createdCount} creados, ${deletedCount} eliminados`
+          );
+        } catch (err) {
+          console.error('Error aplicando contexto IA:', err);
+          showToast(describeError(err, 'No se pudieron guardar los cambios en IndexedDB'), 'error');
+        } finally {
+          setApplyContextBusyState(false);
+        }
+      }
+
+      // -------------------------------------------------------------------------
+      // PESTAÑA 2: ACTIVOS Y BINARIOS (SUSTITUCIÓN MANTENIENDO RUTA EXACTA)
+      // -------------------------------------------------------------------------
+      function renderAssetsTab(assetFiles) {
+        const container = document.getElementById('assetsContainer');
+        if (assetFiles.length === 0) {
+          container.innerHTML = `
+            <div class="rounded-[16px] border border-[#2A2A35] bg-[#1A1A24] p-10 text-center space-y-2">
+              <p class="text-sm font-semibold text-white">No hay archivos binarios ni imágenes en este proyecto</p>
+              <p class="text-xs text-[#8B8B99]">Puedes añadir imágenes, iconos o audios con el botón "+ Añadir nuevo activo".</p>
+            </div>
+          `;
+          return;
+        }
+
+        if (assetViewMode === 'grid') {
+          container.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              ${assetFiles
+                .map((asset) => {
+                  const isImage = (asset.mimeType || '').startsWith('image/');
+                  const isAudio = (asset.mimeType || '').startsWith('audio/');
+                  const previewUrl = asset.blob ? trackObjectUrl(asset.blob) : '';
+                  const fileName = asset.path.split('/').pop() || asset.path;
+
+                  const safePath = escapeHtml(asset.path);
+                  const safeFileName = escapeHtml(fileName);
+                  const safeMime = escapeHtml(asset.mimeType || 'BINARIO');
+                  const safeSize = escapeHtml(formatBytes(asset.size));
+                  const safeUrl = escapeHtml(previewUrl);
+
+                  let previewHtml = `
+                    <div class="w-full h-full flex flex-col items-center justify-center text-[#8B8B99] gap-1.5">
+                      <i data-lucide="file-archive" class="w-8 h-8 text-[#FF007F]"></i>
+                      <span class="font-mono text-[10px]">${safeMime}</span>
+                    </div>
+                  `;
+
+                  if (isImage && previewUrl) {
+                    previewHtml = `<img src="${safeUrl}" alt="${safeFileName}" class="max-h-full max-w-full object-contain p-2" />`;
+                  } else if (isAudio && previewUrl) {
+                    previewHtml = `
+                      <div class="w-full px-3 flex flex-col items-center gap-2">
+                        <i data-lucide="volume-2" class="w-7 h-7 text-[#00E5FF]"></i>
+                        <audio src="${safeUrl}" controls class="w-full h-8"></audio>
+                      </div>
+                    `;
+                  }
+
+                  return `
+                    <div class="rounded-[16px] border border-[#2A2A35] bg-[#1A1A24] overflow-hidden flex flex-col justify-between">
+                      <div class="h-36 bg-[#0F0F13] border-b border-[#2A2A35] flex items-center justify-center overflow-hidden">
+                        ${previewHtml}
+                      </div>
+
+                      <div class="p-4 space-y-3">
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-white truncate" title="${safeFileName}">${safeFileName}</div>
+                          <div class="font-mono text-[10px] text-[#00E5FF] truncate mt-0.5" title="${safePath}">${safePath}</div>
+                          <div class="font-mono text-[10px] text-[#8B8B99] mt-0.5">${safeSize}</div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            data-replace-asset="${safePath}"
+                            class="flex-1 min-h-[34px] px-2.5 py-1.5 rounded-full bg-[#FF007F]/15 border border-[#FF007F] text-[#FF007F] hover:bg-[#FF007F] hover:text-white font-bold text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                            title="Reemplazar este archivo manteniendo exactamente la ruta ${safePath}"
+                          >
+                            <i data-lucide="repeat" class="w-3 h-3 shrink-0"></i>
+                            <span>Sustituir archivo</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-download-asset="${safePath}"
+                            class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#00E5FF] text-zinc-300 hover:text-[#00E5FF] flex items-center justify-center shrink-0 cursor-pointer"
+                            title="Descargar activo"
+                          >
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-delete-asset="${safePath}"
+                            class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#FF007F] text-zinc-400 hover:text-[#FF007F] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            title="Eliminar activo"
+                          >
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="rounded-[16px] border border-[#2A2A35] bg-[#1A1A24] divide-y divide-[#2A2A35] overflow-hidden">
+              ${assetFiles
+                .map((asset) => {
+                  const safePath = escapeHtml(asset.path);
+                  const safeMime = escapeHtml(asset.mimeType || 'application/octet-stream');
+                  const safeSize = escapeHtml(formatBytes(asset.size));
+
+                  return `
+                    <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[#0F0F13]/60">
+                      <div class="min-w-0 flex-1">
+                        <div class="font-mono text-xs font-semibold text-white truncate" title="${safePath}">${safePath}</div>
+                        <div class="font-mono text-[11px] text-[#8B8B99]">${safeMime} · ${safeSize}</div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          data-replace-asset="${safePath}"
+                          class="min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#FF007F]/15 border border-[#FF007F] text-[#FF007F] hover:bg-[#FF007F] hover:text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                          <span>Sustituir archivo</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-download-asset="${safePath}"
+                          class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#00E5FF] text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button
+                          type="button"
+                          data-delete-asset="${safePath}"
+                          class="w-8 h-8 rounded-full bg-[#0F0F13] border border-[#2A2A35] hover:border-[#FF007F] text-zinc-400 hover:text-[#FF007F] flex items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        >
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          `;
+        }
+
+        // Enlazar eventos de sustitución, descarga y borrado
+        container.querySelectorAll('[data-replace-asset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            assetPathPendingReplacement = btn.getAttribute('data-replace-asset');
+            const input = document.getElementById('replaceSingleAssetInput');
+            input.value = '';
+            input.click();
+          });
+        });
+
+        container.querySelectorAll('[data-download-asset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetPath = btn.getAttribute('data-download-asset');
+            const found = activeProjectFiles.find((f) => f.path === targetPath);
+            if (!found || !found.blob) return;
+            triggerBlobDownload(found.blob, targetPath.split('/').pop() || 'activo');
+          });
+        });
+
+        container.querySelectorAll('[data-delete-asset]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const targetPath = btn.getAttribute('data-delete-asset');
+            if (!activeProject) return;
+            btn.disabled = true;
+            try {
+              const nextFiles = activeProjectFiles.filter((f) => f.path !== targetPath);
+              const nextProjectMeta = {
+                ...activeProject,
+                assetCount: nextFiles.filter((f) => f.kind === 'asset').length,
+                updatedAt: new Date().toISOString()
+              };
+              await dbDeleteSingleFileAndTouchProject(nextProjectMeta, targetPath);
+              activeProjectFiles = nextFiles;
+              activeProject = nextProjectMeta;
+              refreshAllWorkspacePanels();
+              showToast(`Activo eliminado: ${targetPath}`);
+            } catch (err) {
+              console.error('Error eliminando activo:', err);
+              btn.disabled = false;
+              showToast(describeError(err, 'No se pudo eliminar el activo'), 'error');
+            }
+          });
+        });
+      }
+
+      // -------------------------------------------------------------------------
+      // PESTAÑA 3: ÁRBOL COMPLETO DEL PROYECTO E INSPECTOR
+      // -------------------------------------------------------------------------
+      function renderFullTreeTab(allFiles) {
+        const queryRaw = document.getElementById('treeSearchInput').value.trim();
+        const query = queryRaw.toLowerCase();
+        const filtered = query
+          ? allFiles.filter((f) => f.path.toLowerCase().includes(query))
+          : allFiles;
+
+        const listEl = document.getElementById('fullTreeListContainer');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="p-6 text-center text-xs text-[#8B8B99]">No hay archivos que coincidan con "${escapeHtml(queryRaw)}".</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map((file) => {
+            const isCode = file.kind === 'code';
+            const safePath = escapeHtml(file.path);
+            const safeSize = escapeHtml(formatBytes(file.size));
+
+            return `
+              <button
+                type="button"
+                data-inspect-path="${safePath}"
+                class="w-full text-left px-4 py-2.5 hover:bg-[#0F0F13] flex items-center justify-between gap-2.5 transition-colors cursor-pointer"
+              >
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${isCode ? 'bg-[#00E5FF]' : 'bg-[#FF007F]'}"></span>
+                  <span class="font-mono text-xs text-white truncate" title="${safePath}">${safePath}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-mono text-[10px] px-2 py-0.5 rounded-full ${
+                    isCode
+                      ? 'bg-[#00E5FF]/15 text-[#00E5FF]'
+                      : 'bg-[#FF007F]/15 text-[#FF007F]'
+                  }">
+                    ${isCode ? 'Contexto IA' : 'Activo Binario'}
+                  </span>
+                  <span class="font-mono text-[10px] text-[#8B8B99] w-14 text-right">${safeSize}</span>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        listEl.querySelectorAll('[data-inspect-path]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.getAttribute('data-inspect-path');
+            const item = activeProjectFiles.find((f) => f.path === p);
+            if (!item) return;
+
+            document.getElementById('treeInspectorPath').textContent = item.path;
+            document.getElementById('treeInspectorMeta').textContent =
+              `${item.kind === 'code' ? 'Código' : item.mimeType || 'application/octet-stream'} · ${formatBytes(item.size)}`;
+
+            const body = document.getElementById('treeInspectorBody');
+            if (item.kind === 'code') {
+              body.className = 'flex-1 p-5 overflow-auto max-h-[560px] min-h-[320px]';
+              const pre = document.createElement('pre');
+              pre.className = 'font-mono text-xs leading-relaxed text-zinc-200 whitespace-pre';
+              pre.textContent = item.content || '';
+              body.innerHTML = '';
+              body.appendChild(pre);
+            } else {
+              body.className = 'flex-1 p-6 overflow-auto max-h-[560px] min-h-[320px] flex flex-col items-center justify-center gap-4';
+              const url = item.blob ? trackObjectUrl(item.blob) : '';
+              const safeItemPath = escapeHtml(item.path);
+              const safeItemMime = escapeHtml(item.mimeType || 'application/octet-stream');
+              const safeItemSize = escapeHtml(formatBytes(item.size));
+              const safeItemUrl = escapeHtml(url);
+
+              if ((item.mimeType || '').startsWith('image/') && url) {
+                body.innerHTML = `
+                  <img src="${safeItemUrl}" alt="${safeItemPath}" class="max-h-80 max-w-full rounded-xl border border-[#2A2A35] object-contain bg-[#0F0F13] p-2" />
+                  <p class="font-mono text-xs text-[#00E5FF]">${safeItemPath}</p>
+                `;
+              } else if ((item.mimeType || '').startsWith('audio/') && url) {
+                body.innerHTML = `
+                  <audio src="${safeItemUrl}" controls class="w-full max-w-md"></audio>
+                  <p class="font-mono text-xs text-[#00E5FF]">${safeItemPath}</p>
+                `;
+              } else {
+                body.innerHTML = `
+                  <div class="text-center space-y-2">
+                    <p class="font-mono text-xs text-white">${safeItemPath}</p>
+                    <p class="text-xs text-[#8B8B99]">Archivo binario (${safeItemMime} · ${safeItemSize})</p>
+                  </div>
+                `;
+              }
+            }
+          });
+        });
+      }
+
+      // =========================================================================
+      // MODAL DE EXPORTACIÓN POR LOTES (.TXT / COPIA POR LOTE / ZIP DE LOTES)
+      // =========================================================================
+      function getSelectedBatchMaxBytes() {
+        const selectEl = document.getElementById('batchMaxSizeSelect');
+        const customInput = document.getElementById('batchCustomSizeInput');
+        if (selectEl.value === 'custom') {
+          const kb = Math.max(20, Math.min(5000, Number(customInput.value) || DEFAULT_BATCH_MAX_KB));
+          return kb * 1024;
+        }
+        return (Number(selectEl.value) || DEFAULT_BATCH_MAX_KB) * 1024;
+      }
+
+      function renderBatchExportModalList() {
+        if (!activeProject) return;
+        const maxBytes = getSelectedBatchMaxBytes();
+        cachedContextBatches = buildContextBatches(
+          cachedSerializedCodeEntries,
+          activeProject.name,
+          maxBytes
+        );
+
+        const summaryEl = document.getElementById('batchSummaryBanner');
+        const listEl = document.getElementById('batchListContainer');
+        const dlAllTxtBtn = document.getElementById('downloadAllBatchesTxtBtn');
+        const dlAllZipBtn = document.getElementById('downloadAllBatchesZipBtn');
+
+        if (cachedContextBatches.length === 0) {
+          summaryEl.textContent = '0 lotes disponibles';
+          dlAllTxtBtn.disabled = true;
+          dlAllZipBtn.disabled = true;
+          listEl.innerHTML = `
+            <div class="p-8 rounded-2xl bg-[#0F0F13] border border-[#2A2A35] text-center text-xs text-[#8B8B99]">
+              No hay archivos de código editables en este proyecto para exportar por lotes.
+            </div>
+          `;
+          return;
+        }
+
+        dlAllTxtBtn.disabled = false;
+        dlAllZipBtn.disabled = false;
+
+        const totalBytes = cachedContextBatches.reduce((acc, b) => acc + b.totalBytes, 0);
+        summaryEl.textContent =
+          `${cachedContextBatches.length} ${cachedContextBatches.length === 1 ? 'lote' : 'lotes'} · ${formatBytes(totalBytes)} en total`;
+
+        listEl.innerHTML = cachedContextBatches
+          .map((batch, idx) => {
+            const previewPaths = batch.entries
+              .slice(0, 6)
+              .map((e) => escapeHtml(e.path))
+              .join(', ');
+            const extraCount = batch.entries.length > 6 ? ` y ${batch.entries.length - 6} más` : '';
+            const safeFileName = escapeHtml(batch.fileName);
+            const safeSize = escapeHtml(formatBytes(batch.totalBytes));
+            const safeTokens = escapeHtml(batch.approxTokens.toLocaleString('es-ES'));
+
+            const oversizedTag = batch.oversizedSingleFile
+              ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#FF007F]/15 text-[#FF007F] border border-[#FF007F]/40">Archivo extenso íntegro</span>`
+              : '';
+
+            return `
+              <div class="rounded-2xl bg-[#0F0F13] border border-[#2A2A35] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0 space-y-1 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono text-xs font-bold text-[#00E5FF]">Lote ${batch.partNumber}/${batch.totalParts}</span>
+                    <span class="font-mono text-[11px] text-white">${safeSize} · ~${safeTokens} tokens</span>
+                    <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#1A1A24] border border-[#2A2A35] text-zinc-300">
+                      ${batch.entries.length} ${batch.entries.length === 1 ? 'archivo' : 'archivos'}
+                    </span>
+                    ${oversizedTag}
+                  </div>
+                  <div class="font-mono text-[11px] text-[#8B8B99] truncate" title="${safeFileName}">${safeFileName}</div>
+                  <div class="text-[11px] text-zinc-400 truncate" title="${previewPaths}${escapeHtml(extraCount)}">
+                    ${previewPaths}${escapeHtml(extraCount)}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-copy-batch="${idx}"
+                    class="min-h-[36px] px-3 py-1.5 rounded-full bg-[#1A1A24] border border-[#2A2A35] hover:border-[#00E5FF] text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <i data-lucide="copy" class="w-3.5 h-3.5 text-[#00E5FF]"></i>
+                    <span>Copiar</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-download-batch="${idx}"
+                    class="min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#00E5FF]/15 border border-[#00E5FF] text-[#00E5FF] hover:bg-[#00E5FF] hover:text-[#0F0F13] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>.txt</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        lucide.createIcons();
+
+        listEl.querySelectorAll('[data-copy-batch]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-copy-batch'));
+            const batch = cachedContextBatches[idx];
+            if (!batch) return;
+            const span = btn.querySelector('span');
+            btn.disabled = true;
+            if (span) span.textContent = 'Copiando...';
+
+            const result = await copyTextReliably(batch.text);
+            btn.disabled = false;
+            if (result.ok) {
+              if (span) span.textContent = '¡Copiado!';
+              showToast(`Lote ${batch.partNumber}/${batch.totalParts} copiado al portapapeles`);
+              setTimeout(() => {
+                if (span) span.textContent = 'Copiar';
+              }, 2000);
+            } else {
+              if (span) span.textContent = 'Copiar';
+              showToast(
+                `El portapapeles rechazó el lote ${batch.partNumber} (${formatBytes(batch.totalBytes)}). Descarga el .txt de este lote o reduce el tamaño máximo.`,
+                'warning'
+              );
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-download-batch]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-download-batch'));
+            const batch = cachedContextBatches[idx];
+            if (!batch) return;
+            const blob = new Blob([batch.text], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, batch.fileName);
+            showToast(`Descargado: ${batch.fileName}`);
+          });
+        });
+      }
+
+      function openBatchExportModal() {
+        if (!activeProject) return;
+        renderBatchExportModalList();
+        document.getElementById('batchExportModal').classList.remove('hidden');
+      }
+
+      function closeBatchExportModal() {
+        document.getElementById('batchExportModal').classList.add('hidden');
+      }
+
+      // =========================================================================
+      // EXPORTACIÓN FINAL PARA GITHUB (CÓDIGO ACTUALIZADO + ACTIVOS VIGENTES)
+      // =========================================================================
+      async function exportProjectZipForGitHub() {
+        if (!activeProject || activeProjectFiles.length === 0 || isZipExportBusy) return;
+
+        setZipExportBusyState(true, 'Generando ZIP...');
+        try {
+          const zip = new JSZip();
+
+          for (let i = 0; i < activeProjectFiles.length; i++) {
+            const item = activeProjectFiles[i];
+            if (item.kind === 'code') {
+              zip.file(item.path, item.content || '');
+            } else if (item.blob) {
+              zip.file(item.path, item.blob);
+            }
+          }
+
+          const blob = await zip.generateAsync(
+            {
+              type: 'blob',
+              compression: 'DEFLATE',
+              compressionOptions: { level: 6 }
+            },
+            (metadata) => {
+              const pct = Math.round(metadata.percent || 0);
+              setZipExportBusyState(true, `Generando ZIP (${pct}%)...`);
+            }
+          );
+
+          const cleanSlug = slugifyFilename(activeProject.name);
+          const fileName = `${cleanSlug}_tantalo.zip`;
+
+          triggerBlobDownload(blob, fileName);
+          showToast(`ZIP exportado: ${fileName} (${activeProjectFiles.length} archivos)`);
+        } catch (err) {
+          console.error('Error exportando ZIP:', err);
+          showToast(describeError(err, 'Error al generar el paquete .zip'), 'error');
+        } finally {
+          setZipExportBusyState(false, 'Exportar ZIP para GitHub');
+        }
+      }
+
+      // =========================================================================
+      // GESTIÓN DE MODALES Y EVENTOS DE INTERFAZ
+      // =========================================================================
+      function openImportModal(mode = 'new') {
+        if (isImportBusy) return;
+        importTargetMode = mode;
+        const titleEl = document.getElementById('importModalTitle');
+        const nameInput = document.getElementById('importProjectNameInput');
+        if (mode === 'reimport' && activeProject) {
+          titleEl.textContent = `Reimportar sobre "${activeProject.name}"`;
+          nameInput.value = activeProject.name;
+        } else {
+          titleEl.textContent = 'Crear nuevo proyecto';
+          nameInput.value = '';
+        }
+        document.getElementById('importModal').classList.remove('hidden');
+      }
+
+      function closeImportModal(force = false) {
+        if (isImportBusy && !force) return;
+        document.getElementById('importModal').classList.add('hidden');
+      }
+
+      function openReplaceContextModal() {
+        document.getElementById('replaceContextTextarea').value = '';
+        document.getElementById('replacePreviewCounter').textContent = '0 bloques detectados';
+        const alertBox = document.getElementById('replaceIntegrityAlert');
+        alertBox.classList.add('hidden');
+        alertBox.innerHTML = '';
+        document.getElementById('replaceContextModal').classList.remove('hidden');
+      }
+
+      function closeReplaceContextModal(force = false) {
+        if (isApplyContextBusy && !force) return;
+        document.getElementById('replaceContextModal').classList.add('hidden');
+      }
+
+      function switchWorkspaceTab(tabName) {
+        activeWsTab = tabName;
+        const panels = {
+          context: document.getElementById('wsPanelContext'),
+          assets: document.getElementById('wsPanelAssets'),
+          tree: document.getElementById('wsPanelTree')
+        };
+        const buttons = {
+          context: document.getElementById('wsTabBtnContext'),
+          assets: document.getElementById('wsTabBtnAssets'),
+          tree: document.getElementById('wsTabBtnTree')
+        };
+
+        Object.keys(panels).forEach((key) => {
+          const isSelected = key === tabName;
+          panels[key].classList.toggle('hidden', !isSelected);
+          if (isSelected) {
+            buttons[key].className =
+              'min-h-[40px] px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer bg-[#00E5FF] text-[#0F0F13] shadow-[0_0_16px_rgba(0,229,255,0.3)]';
+          } else {
+            buttons[key].className =
+              'min-h-[40px] px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer text-[#8B8B99] hover:text-white';
+          }
+        });
+      }
+
+      // Enlaces de eventos principales
+      document.getElementById('backToDashboardBtn').addEventListener('click', renderDashboard);
+      document.getElementById('openImportModalHeaderBtn').addEventListener('click', () => openImportModal('new'));
+      document.getElementById('dashboardNewProjectCta').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openImportModal('new');
+      });
+      document.getElementById('dashboardDropZone').addEventListener('click', () => openImportModal('new'));
+      document.getElementById('dashboardDropZone').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openImportModal('new');
+        }
+      });
+      document.getElementById('wsImportMoreBtn').addEventListener('click', () => openImportModal('reimport'));
+      document.getElementById('exportGithubZipBtn').addEventListener('click', exportProjectZipForGitHub);
+
+      // Drag & Drop directo en el Dashboard
+      const dashDrop = document.getElementById('dashboardDropZone');
+      dashDrop.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dashDrop.classList.add('border-[#00E5FF]', 'bg-[#00E5FF]/5');
+      });
+      dashDrop.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dashDrop.classList.remove('border-[#00E5FF]', 'bg-[#00E5FF]/5');
+      });
+      dashDrop.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dashDrop.classList.remove('border-[#00E5FF]', 'bg-[#00E5FF]/5');
+        if (isImportBusy) return;
+        const files = e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        importTargetMode = 'new';
+        if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
+          await handleZipFileSelected(files[0]);
+        } else {
+          await handleFileListSelected(files, false);
+        }
+      });
+
+      // Modal Importación
+      document.getElementById('closeImportModalBtn').addEventListener('click', () => closeImportModal(false));
+      document.getElementById('triggerImportZipBtn').addEventListener('click', () => {
+        if (isImportBusy) return;
+        document.getElementById('hiddenZipInput').value = '';
+        document.getElementById('hiddenZipInput').click();
+      });
+      document.getElementById('triggerImportFolderBtn').addEventListener('click', () => {
+        if (isImportBusy) return;
+        document.getElementById('hiddenFolderInput').value = '';
+        document.getElementById('hiddenFolderInput').click();
+      });
+      document.getElementById('triggerImportFilesBtn').addEventListener('click', () => {
+        if (isImportBusy) return;
+        document.getElementById('hiddenFilesInput').value = '';
+        document.getElementById('hiddenFilesInput').click();
+      });
+
+      document.getElementById('hiddenZipInput').addEventListener('change', (e) => {
+        if (e.target.files?.[0]) handleZipFileSelected(e.target.files[0]);
+      });
+      document.getElementById('hiddenFolderInput').addEventListener('change', (e) => {
+        if (e.target.files?.length) handleFileListSelected(e.target.files, true);
+      });
+      document.getElementById('hiddenFilesInput').addEventListener('change', (e) => {
+        if (e.target.files?.length) handleFileListSelected(e.target.files, false);
+      });
+
+      // Pestañas Espacio de Trabajo
+      document.getElementById('wsTabBtnContext').addEventListener('click', () => switchWorkspaceTab('context'));
+      document.getElementById('wsTabBtnAssets').addEventListener('click', () => switchWorkspaceTab('assets'));
+      document.getElementById('wsTabBtnTree').addEventListener('click', () => switchWorkspaceTab('tree'));
+
+      // Copiar Contexto IA (fiable para textos grandes)
+      document.getElementById('copyContextBtn').addEventListener('click', async () => {
+        if (!generatedContextText) return;
+        const btn = document.getElementById('copyContextBtn');
+        const label = document.getElementById('copyContextBtnLabel');
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        label.textContent = 'Copiando...';
+
+        try {
+          const result = await copyTextReliably(generatedContextText);
+          if (result.ok) {
+            label.textContent = '¡Copiado!';
+            showToast('Contexto IA completo copiado al portapapeles');
+            setTimeout(() => {
+              label.textContent = 'Copiar contexto completo';
+            }, 2200);
+          } else {
+            label.textContent = 'Copiar contexto completo';
+            const totalSize = formatBytes(UTF8_ENCODER.encode(generatedContextText).byteLength);
+            showToast(
+              `El portapapeles rechazó el texto (${totalSize}). Usa "Descargar .txt" o "Exportar por lotes (.txt)" para evitar límites del sistema.`,
+              'warning',
+              7000
+            );
+          }
+        } catch (err) {
+          console.error('Error copiando al portapapeles:', err);
+          label.textContent = 'Copiar contexto completo';
+          showToast(
+            'El navegador bloqueó el portapapeles. Usa "Descargar .txt" o "Exportar por lotes (.txt)".',
+            'warning',
+            7000
+          );
+        } finally {
+          btn.disabled = false;
+          btn.setAttribute('aria-busy', 'false');
+        }
+      });
+
+      // Descargar .txt completo
+      document.getElementById('downloadContextTxtBtn').addEventListener('click', () => {
+        if (!generatedContextText || !activeProject) return;
+        try {
+          const blob = new Blob([generatedContextText], { type: 'text/plain;charset=utf-8' });
+          triggerBlobDownload(blob, `${slugifyFilename(activeProject.name)}_contexto_ia.txt`);
+          showToast('Archivo .txt de contexto descargado');
+        } catch (err) {
+          console.error('Error descargando contexto .txt:', err);
+          showToast(describeError(err, 'No se pudo descargar el archivo .txt'), 'error');
+        }
+      });
+
+      // Modal Exportar por lotes (.txt)
+      document.getElementById('downloadContextBatchesBtn').addEventListener('click', openBatchExportModal);
+      document.getElementById('closeBatchExportModalBtn').addEventListener('click', closeBatchExportModal);
+      document.getElementById('closeBatchExportFooterBtn').addEventListener('click', closeBatchExportModal);
+
+      document.getElementById('batchMaxSizeSelect').addEventListener('change', (e) => {
+        const customInput = document.getElementById('batchCustomSizeInput');
+        if (e.target.value === 'custom') {
+          customInput.classList.remove('hidden');
+          customInput.focus();
+        } else {
+          customInput.classList.add('hidden');
+        }
+        renderBatchExportModalList();
+      });
+
+      document.getElementById('batchCustomSizeInput').addEventListener('input', () => {
+        renderBatchExportModalList();
+      });
+
+      document.getElementById('downloadAllBatchesTxtBtn').addEventListener('click', async () => {
+        if (!cachedContextBatches.length) return;
+        const btn = document.getElementById('downloadAllBatchesTxtBtn');
+        const label = document.getElementById('downloadAllBatchesTxtLabel');
+        btn.disabled = true;
+        label.textContent = 'Descargando...';
+
+        try {
+          for (let i = 0; i < cachedContextBatches.length; i++) {
+            const batch = cachedContextBatches[i];
+            const blob = new Blob([batch.text], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, batch.fileName);
+            if (i < cachedContextBatches.length - 1) {
+              await new Promise((r) => setTimeout(r, 240));
+            }
+          }
+          showToast(`${cachedContextBatches.length} lote(s) .txt descargado(s)`);
+        } catch (err) {
+          console.error('Error descargando lotes:', err);
+          showToast(describeError(err, 'Error al descargar los lotes .txt'), 'error');
+        } finally {
+          btn.disabled = false;
+          label.textContent = 'Descargar todos (.txt)';
+        }
+      });
+
+      document.getElementById('downloadAllBatchesZipBtn').addEventListener('click', async () => {
+        if (!cachedContextBatches.length || !activeProject) return;
+        const btn = document.getElementById('downloadAllBatchesZipBtn');
+        const label = document.getElementById('downloadAllBatchesZipLabel');
+        btn.disabled = true;
+        label.textContent = 'Generando ZIP...';
+
+        try {
+          const zip = new JSZip();
+          for (let i = 0; i < cachedContextBatches.length; i++) {
+            zip.file(cachedContextBatches[i].fileName, cachedContextBatches[i].text);
+          }
+          const blob = await zip.generateAsync({
+            type: 'blob',
+            compression: 'DEFLATE',
+            compressionOptions: { level: 6 }
+          });
+          const zipName = `${slugifyFilename(activeProject.name)}_lotes_contexto_ia.zip`;
+          triggerBlobDownload(blob, zipName);
+          showToast(`ZIP de lotes descargado: ${zipName}`);
+        } catch (err) {
+          console.error('Error generando ZIP de lotes:', err);
+          showToast(describeError(err, 'Error al generar el ZIP de lotes'), 'error');
+        } finally {
+          btn.disabled = false;
+          label.textContent = 'Descargar lotes (.zip)';
+        }
+      });
+
+      // Modal Sustituir / Actualizar Contexto IA
+      document.getElementById('openReplaceContextModalBtn').addEventListener('click', openReplaceContextModal);
+      document.getElementById('closeReplaceContextModalBtn').addEventListener('click', () => closeReplaceContextModal(false));
+      document.getElementById('cancelReplaceContextBtn').addEventListener('click', () => closeReplaceContextModal(false));
+      document.getElementById('applyReplaceContextBtn').addEventListener('click', applyContextReplacement);
+
+      function updateReplaceContextPreviewSummary() {
+        const raw = document.getElementById('replaceContextTextarea').value;
+        const parsedMap = parseAiContextBlocks(raw);
+        const counterEl = document.getElementById('replacePreviewCounter');
+        const alertBox = document.getElementById('replaceIntegrityAlert');
+
+        if (parsedMap.size === 0) {
+          counterEl.textContent = '0 bloques detectados';
+          if (parsedMap.integrity && parsedMap.integrity.status === 'warning') {
+            renderIntegrityAlert(alertBox, parsedMap.integrity);
+          } else {
+            alertBox.classList.add('hidden');
+            alertBox.innerHTML = '';
+          }
+          return;
+        }
+
+        const isMerge =
+          (document.querySelector('input[name="replaceContextMode"]:checked')?.value || 'merge') === 'merge';
+        const existingCodePaths = new Set(
+          activeProjectFiles.filter((f) => f.kind === 'code').map((f) => f.path)
+        );
+        let toUpdate = 0;
+        let toAdd = 0;
+        parsedMap.forEach((_val, path) => {
+          if (existingCodePaths.has(path)) toUpdate++;
+          else toAdd++;
+        });
+        const toDelete = isMerge ? 0 : Math.max(0, existingCodePaths.size - toUpdate);
+
+        let integrityTag = '';
+        if (parsedMap.integrity) {
+          if (parsedMap.integrity.status === 'ok') {
+            integrityTag = ' · Integridad verificada';
+          } else if (parsedMap.integrity.status === 'warning') {
+            const totalWarnings =
+              parsedMap.integrity.issues.length + parsedMap.integrity.fileIssues.length;
+            integrityTag = ` · ${totalWarnings} alerta(s) de integridad`;
+          }
+        }
+
+        counterEl.textContent =
+          `${parsedMap.size} detectados (${toUpdate} actualizar, ${toAdd} nuevos${isMerge ? '' : `, ${toDelete} eliminar`})${integrityTag}`;
+
+        renderIntegrityAlert(alertBox, parsedMap.integrity);
+      }
+
+      function renderIntegrityAlert(alertBox, integrity) {
+        if (!integrity || integrity.status === 'none') {
+          alertBox.classList.add('hidden');
+          alertBox.innerHTML = '';
+          return;
+        }
+
+        if (integrity.status === 'ok') {
+          alertBox.className =
+            'rounded-xl p-3 text-xs bg-[#00E5FF]/10 border border-[#00E5FF]/40 text-[#00E5FF] flex items-center gap-2 shrink-0';
+          alertBox.innerHTML = `
+            <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+            <span>Manifiesto de integridad Tántalo verificado: conteos y hashes coinciden sin truncamientos.</span>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        const listItems = [];
+        for (let i = 0; i < integrity.issues.length; i++) {
+          listItems.push(`<li>${escapeHtml(integrity.issues[i])}</li>`);
+        }
+        const maxDetailed = 8;
+        for (let i = 0; i < Math.min(integrity.fileIssues.length, maxDetailed); i++) {
+          const fi = integrity.fileIssues[i];
+          listItems.push(
+            `<li><span class="font-mono text-white">${escapeHtml(fi.path)}</span>: ${escapeHtml(fi.reason)}</li>`
+          );
+        }
+        if (integrity.fileIssues.length > maxDetailed) {
+          listItems.push(
+            `<li>... y ${integrity.fileIssues.length - maxDetailed} archivo(s) más con discrepancias.</li>`
+          );
+        }
+
+        alertBox.className =
+          'rounded-xl p-3 text-xs space-y-1.5 max-h-36 overflow-y-auto shrink-0 bg-[#FF007F]/10 border border-[#FF007F]/50 text-[#F4EFE6]';
+        alertBox.innerHTML = `
+          <div class="flex items-center gap-2 font-bold text-[#FF007F]">
+            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+            <span>Aviso de integridad detectado antes de aplicar cambios</span>
+          </div>
+          <ul class="list-disc pl-5 space-y-0.5 text-[11px] text-zinc-200">
+            ${listItems.join('')}
+          </ul>
+        `;
+        lucide.createIcons();
+      }
+
+      document.getElementById('replaceContextTextarea').addEventListener('input', updateReplaceContextPreviewSummary);
+
+      document.getElementById('triggerUploadUpdatedTxtBtn').addEventListener('click', () => {
+        document.getElementById('uploadUpdatedTxtInput').value = '';
+        document.getElementById('uploadUpdatedTxtInput').click();
+      });
+
+      document.getElementById('uploadUpdatedTxtInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const txt = await file.text();
+          const ta = document.getElementById('replaceContextTextarea');
+          ta.value = txt;
+          updateReplaceContextPreviewSummary();
+          showToast(`Archivo "${file.name}" cargado`);
+        } catch (err) {
+          console.error('Error leyendo .txt:', err);
+          showToast(describeError(err, 'No se pudo leer el archivo .txt'), 'error');
+        }
+      });
+
+      // Estilos de radio buttons del modal de reemplazo
+      document.querySelectorAll('input[name="replaceContextMode"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          const isMerge = radio.value === 'merge' && radio.checked;
+          document.getElementById('replaceModeMergeCard').className = isMerge
+            ? 'flex items-start gap-3 p-3.5 rounded-xl bg-[#0F0F13] border-2 border-[#00E5FF] cursor-pointer'
+            : 'flex items-start gap-3 p-3.5 rounded-xl bg-[#0F0F13] border border-[#2A2A35] cursor-pointer';
+          document.getElementById('replaceModeFullCard').className = !isMerge
+            ? 'flex items-start gap-3 p-3.5 rounded-xl bg-[#0F0F13] border-2 border-[#F4EFE6] cursor-pointer'
+            : 'flex items-start gap-3 p-3.5 rounded-xl bg-[#0F0F13] border border-[#2A2A35] cursor-pointer';
+          updateReplaceContextPreviewSummary();
+        });
+      });
+
+      // Sustitución individual de un activo binario manteniendo ruta exacta
+      document.getElementById('replaceSingleAssetInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !assetPathPendingReplacement || !activeProject) return;
+
+        const targetPath = assetPathPendingReplacement;
+        assetPathPendingReplacement = null;
+
+        try {
+          const buf = await file.arrayBuffer();
+          const mimeType = file.type || guessMimeType(targetPath);
+          const newBlob = new Blob([buf], { type: mimeType });
+          const nowIso = new Date().toISOString();
+
+          const updatedRecord = {
+            path: targetPath,
+            kind: 'asset',
+            blob: newBlob,
+            mimeType,
+            size: buf.byteLength,
+            updatedAt: nowIso
+          };
+
+          const nextFiles = [...activeProjectFiles];
+          const idx = nextFiles.findIndex((item) => item.path === targetPath);
+          if (idx !== -1) {
+            nextFiles[idx] = updatedRecord;
+          } else {
+            nextFiles.push(updatedRecord);
+          }
+
+          const nextProjectMeta = {
+            ...activeProject,
+            assetCount: nextFiles.filter((f) => f.kind === 'asset').length,
+            updatedAt: nowIso
+          };
+
+          await dbPutSingleFileAndTouchProject(nextProjectMeta, updatedRecord);
+          activeProjectFiles = nextFiles;
+          activeProject = nextProjectMeta;
+          refreshAllWorkspacePanels();
+          showToast(`Activo sustituido manteniendo ruta: ${targetPath}`);
+        } catch (err) {
+          console.error('Error sustituyendo activo:', err);
+          showToast(describeError(err, 'No se pudo sustituir el activo'), 'error');
+        }
+      });
+
+      // Vista cuadrícula vs lista en Activos
+      document.getElementById('assetViewGridBtn').addEventListener('click', () => {
+        assetViewMode = 'grid';
+        document.getElementById('assetViewGridBtn').className =
+          'px-3 py-1 rounded-full text-xs font-bold bg-[#00E5FF] text-[#0F0F13] cursor-pointer';
+        document.getElementById('assetViewListBtn').className =
+          'px-3 py-1 rounded-full text-xs font-bold text-[#8B8B99] hover:text-white cursor-pointer';
+        refreshAllWorkspacePanels();
+      });
+
+      document.getElementById('assetViewListBtn').addEventListener('click', () => {
+        assetViewMode = 'list';
+        document.getElementById('assetViewListBtn').className =
+          'px-3 py-1 rounded-full text-xs font-bold bg-[#00E5FF] text-[#0F0F13] cursor-pointer';
+        document.getElementById('assetViewGridBtn').className =
+          'px-3 py-1 rounded-full text-xs font-bold text-[#8B8B99] hover:text-white cursor-pointer';
+        refreshAllWorkspacePanels();
+      });
+
+      // Modal Añadir Nuevo Activo
+      document.getElementById('openAddAssetModalBtn').addEventListener('click', () => {
+        document.getElementById('newAssetFilesInput').value = '';
+        document.getElementById('addAssetModal').classList.remove('hidden');
+      });
+      document.getElementById('closeAddAssetModalBtn').addEventListener('click', () => {
+        document.getElementById('addAssetModal').classList.add('hidden');
+      });
+      document.getElementById('cancelAddAssetBtn').addEventListener('click', () => {
+        document.getElementById('addAssetModal').classList.add('hidden');
+      });
+
+      document.getElementById('confirmAddAssetBtn').addEventListener('click', async () => {
+        const files = document.getElementById('newAssetFilesInput').files;
+        if (!files || files.length === 0 || !activeProject) {
+          showToast('Selecciona al menos un archivo', 'warning');
+          return;
+        }
+
+        const confirmBtn = document.getElementById('confirmAddAssetBtn');
+        const cancelBtn = document.getElementById('cancelAddAssetBtn');
+        const closeBtn = document.getElementById('closeAddAssetModalBtn');
+        confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+        closeBtn.disabled = true;
+        confirmBtn.textContent = 'Guardando...';
+
+        try {
+          const folderRaw = sanitizePath(document.getElementById('newAssetFolderInput').value);
+          const nowIso = new Date().toISOString();
+          const nextFiles = [...activeProjectFiles];
+          let savedCount = 0;
+
+          for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            const destPath = sanitizePath(folderRaw ? `${folderRaw}/${f.name}` : f.name);
+            if (!destPath) continue;
+            const buf = await f.arrayBuffer();
+            const mimeType = f.type || guessMimeType(destPath);
+            const record = {
+              path: destPath,
+              kind: 'asset',
+              blob: new Blob([buf], { type: mimeType }),
+              mimeType,
+              size: buf.byteLength,
+              updatedAt: nowIso
+            };
+
+            const existingIdx = nextFiles.findIndex((item) => item.path === destPath);
+            if (existingIdx !== -1) {
+              nextFiles[existingIdx] = record;
+            } else {
+              nextFiles.push(record);
+            }
+
+            const nextProjectMeta = {
+              ...activeProject,
+              assetCount: nextFiles.filter((item) => item.kind === 'asset').length,
+              updatedAt: nowIso
+            };
+
+            await dbPutSingleFileAndTouchProject(nextProjectMeta, record);
+            activeProject = nextProjectMeta;
+            savedCount++;
+          }
+
+          nextFiles.sort((a, b) => compareHierarchicalPaths(a.path, b.path));
+          activeProjectFiles = nextFiles;
+
+          document.getElementById('addAssetModal').classList.add('hidden');
+          refreshAllWorkspacePanels();
+          showToast(`${savedCount} activo(s) guardado(s) en el proyecto`);
+        } catch (err) {
+          console.error('Error guardando activos:', err);
+          showToast(describeError(err, 'No se pudieron guardar los activos en IndexedDB'), 'error');
+        } finally {
+          confirmBtn.disabled = false;
+          cancelBtn.disabled = false;
+          closeBtn.disabled = false;
+          confirmBtn.textContent = 'Guardar en activos';
+        }
+      });
+
+      // Buscador en Árbol Completo
+      document.getElementById('treeSearchInput').addEventListener('input', () => {
+        renderFullTreeTab(activeProjectFiles);
+        lucide.createIcons();
+      });
+
+      // Inicialización de la app
+      openDatabase()
+        .then(() => renderDashboard())
+        .catch((err) => {
+          console.error('Error abriendo IndexedDB:', err);
+          showToast(describeError(err, 'Error al inicializar el almacenamiento local IndexedDB'), 'error');
+        });
+    })();
+  </script>
+</body>
+</html>

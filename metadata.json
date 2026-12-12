@@ -1,0 +1,6 @@
+{
+  "name": "Tántalo",
+  "description": "Desmembramiento, sustitución y reensamblaje de repositorios para IA",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
